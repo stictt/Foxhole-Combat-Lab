@@ -32,6 +32,21 @@ combat assumptions explicit, repeatable, and easy to compare.
 > This is an unofficial community project. It is not affiliated with or
 > endorsed by Siege Camp. The current catalogue targets Foxhole **1.65**.
 
+## See it in action
+
+<p align="center">
+  <img src="docs/assets/showcase/foxhole-combat-lab-demo.gif" alt="Foxhole Combat Lab — animated overview of mass comparison, duel statistics, and the penetration laboratory" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/showcase/mass-comparison.png" alt="Mass comparison statistics for Nemesis against seven Warden main battle tanks" width="49%">
+  <img src="docs/assets/showcase/duel-statistics.png" alt="One-on-one Juggernaut versus Hasta simulation statistics" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/assets/showcase/penetration-lab.png" alt="Interactive penetration laboratory showing a 40mm side hit against a Silverhand" width="78%">
+</p>
+
 ## What is included
 
 | Area | Capabilities |
