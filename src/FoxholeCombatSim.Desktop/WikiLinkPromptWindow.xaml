@@ -1,0 +1,64 @@
+<Window x:Class="FoxholeCombatSim.Desktop.WikiLinkPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource WikiOpenLinkTitle}"
+        Width="570"
+        SizeToContent="Height"
+        MinHeight="240"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+    <Border Style="{StaticResource CardStyle}"
+            Margin="18"
+            Padding="20">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="{DynamicResource WikiOpenLinkQuestion}"
+                       Foreground="{StaticResource AccentBrush}"
+                       FontSize="13"
+                       FontWeight="SemiBold" />
+
+            <TextBlock Grid.Row="1"
+                       Text="{Binding ItemName}"
+                       Foreground="{StaticResource TextBrush}"
+                       FontSize="21"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       Margin="0,9,0,0" />
+
+            <TextBox Grid.Row="2"
+                     Text="{Binding WikiAddress}"
+                     IsReadOnly="True"
+                     IsReadOnlyCaretVisible="True"
+                     Background="{StaticResource PanelRaisedBrush}"
+                     Foreground="{StaticResource MutedTextBrush}"
+                     BorderBrush="{StaticResource BorderBrush}"
+                     BorderThickness="1"
+                     Padding="10,8"
+                     Margin="0,14,0,0"
+                     HorizontalScrollBarVisibility="Auto" />
+
+            <Grid Grid.Row="3" Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button Content="{DynamicResource WikiCancel}"
+                        IsCancel="True"
+                        Click="CancelClick" />
+                <Button Grid.Column="2"
+                        Content="{DynamicResource WikiOpenInBrowser}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        IsDefault="True"
+                        Click="OpenClick" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

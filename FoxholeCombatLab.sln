@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{32EC331C-A2B7-4B2B-AF6A-13270D72127B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FoxholeCombatSim", "src\FoxholeCombatSim\FoxholeCombatSim.csproj", "{55075F5B-FB9B-4080-AE0B-EF039895BA2F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FoxholeCombatSim.Desktop", "src\FoxholeCombatSim.Desktop\FoxholeCombatSim.Desktop.csproj", "{821A15E4-B82A-49A2-A024-516AFBE38D97}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A7EA9DF0-EC8E-4B72-8FF2-677F28934B81}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FoxholeCombatSim.Tests", "tests\FoxholeCombatSim.Tests\FoxholeCombatSim.Tests.csproj", "{D3243989-5FCC-4B24-AE79-11B18B01FE34}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FoxholeCombatSim.Desktop.Tests", "tests\FoxholeCombatSim.Desktop.Tests\FoxholeCombatSim.Desktop.Tests.csproj", "{B85BEC4C-5944-42E1-8269-5C529360C5F7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{55075F5B-FB9B-4080-AE0B-EF039895BA2F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{55075F5B-FB9B-4080-AE0B-EF039895BA2F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{55075F5B-FB9B-4080-AE0B-EF039895BA2F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{55075F5B-FB9B-4080-AE0B-EF039895BA2F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{821A15E4-B82A-49A2-A024-516AFBE38D97}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{821A15E4-B82A-49A2-A024-516AFBE38D97}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{821A15E4-B82A-49A2-A024-516AFBE38D97}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{821A15E4-B82A-49A2-A024-516AFBE38D97}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D3243989-5FCC-4B24-AE79-11B18B01FE34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D3243989-5FCC-4B24-AE79-11B18B01FE34}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D3243989-5FCC-4B24-AE79-11B18B01FE34}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D3243989-5FCC-4B24-AE79-11B18B01FE34}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B85BEC4C-5944-42E1-8269-5C529360C5F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B85BEC4C-5944-42E1-8269-5C529360C5F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B85BEC4C-5944-42E1-8269-5C529360C5F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B85BEC4C-5944-42E1-8269-5C529360C5F7}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{55075F5B-FB9B-4080-AE0B-EF039895BA2F} = {32EC331C-A2B7-4B2B-AF6A-13270D72127B}
+		{821A15E4-B82A-49A2-A024-516AFBE38D97} = {32EC331C-A2B7-4B2B-AF6A-13270D72127B}
+		{D3243989-5FCC-4B24-AE79-11B18B01FE34} = {A7EA9DF0-EC8E-4B72-8FF2-677F28934B81}
+		{B85BEC4C-5944-42E1-8269-5C529360C5F7} = {A7EA9DF0-EC8E-4B72-8FF2-677F28934B81}
+	EndGlobalSection
+EndGlobal

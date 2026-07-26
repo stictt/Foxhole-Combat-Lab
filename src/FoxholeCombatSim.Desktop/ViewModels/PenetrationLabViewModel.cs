@@ -1,0 +1,919 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using FoxholeCombatSim.Data;
+using FoxholeCombatSim.Desktop.Data;
+using FoxholeCombatSim.Desktop.Localization;
+using FoxholeCombatSim.Domain;
+using FoxholeCombatSim.Simulation;
+
+namespace FoxholeCombatSim.Desktop.ViewModels;
+
+public sealed class PenetrationLabViewModel : INotifyPropertyChanged
+{
+    private const string DirectAmmunitionMode = "ammunition";
+    private const string AttackerTankMode = "tank";
+    private const string FieldWeaponMode = "fieldWeapon";
+
+    private LocalizedChoiceOption _selectedSourceMode = null!;
+    private TankProfile _selectedTargetTank = null!;
+    private AmmoProfile _selectedAmmunition = null!;
+    private TankProfile _selectedAttackerTank = null!;
+    private LabWeaponOption? _selectedAttackerWeapon;
+    private FieldWeaponProfile _selectedFieldWeapon = null!;
+    private double _distanceMetres = 30;
+    private double _attackBearingDegrees = 90;
+    private double _targetArmourPercent = 100;
+    private double _targetArmourHitPoints;
+    private double _targetHealthPercent = 100;
+    private bool _synchronizingArmour;
+
+    public PenetrationLabViewModel()
+    {
+        SourceModes =
+        [
+            new LocalizedChoiceOption(
+                DirectAmmunitionMode,
+                "WikiLabSourceAmmunition"),
+            new LocalizedChoiceOption(
+                AttackerTankMode,
+                "WikiLabSourceTank"),
+            new LocalizedChoiceOption(
+                FieldWeaponMode,
+                "WikiLabSourceFieldWeapon")
+        ];
+        _selectedSourceMode = SourceModes[0];
+
+        TargetTanks = TankCatalog.All
+            .OrderBy(item => item.Faction)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
+            .ToArray();
+        Ammunition = AmmunitionCatalog.All
+            .OrderByDescending(item => item.IsArmouredCombatAmmunition)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
+            .ToArray();
+        AttackerTanks = TargetTanks;
+        FieldWeapons = FieldWeaponCatalog.All
+            .OrderBy(item => item.Faction)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
+            .ToArray();
+
+        _selectedTargetTank = TargetTanks.Single(
+            item => item.CommonName == "Silverhand");
+        _selectedAmmunition = AmmunitionCatalog.FortyMillimetre;
+        _selectedAttackerTank = TargetTanks.Single(
+            item => item.CommonName == "Spatha");
+        _selectedFieldWeapon = FieldWeapons.Single(
+            item => item.Name == "Balfour Rampart 68mm");
+        _targetArmourHitPoints =
+            _selectedTargetTank.Durability.MaximumArmour;
+        ReplaceAttackerWeapons();
+        Recalculate();
+    }
+
+    public IReadOnlyList<LocalizedChoiceOption> SourceModes { get; }
+
+    public IReadOnlyList<TankProfile> TargetTanks { get; }
+
+    public IReadOnlyList<AmmoProfile> Ammunition { get; }
+
+    public IReadOnlyList<TankProfile> AttackerTanks { get; }
+
+    public IReadOnlyList<FieldWeaponProfile> FieldWeapons { get; }
+
+    public ObservableCollection<LabWeaponOption> AttackerWeaponOptions { get; } = [];
+
+    public ObservableCollection<LabWeaponSummaryRow> AttackerWeaponRows { get; } = [];
+
+    public LocalizedChoiceOption SelectedSourceMode
+    {
+        get => _selectedSourceMode;
+        set
+        {
+            if (ReferenceEquals(_selectedSourceMode, value))
+            {
+                return;
+            }
+
+            _selectedSourceMode = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsDirectAmmunitionMode));
+            OnPropertyChanged(nameof(IsAttackerTankMode));
+            OnPropertyChanged(nameof(IsFieldWeaponMode));
+            Recalculate();
+        }
+    }
+
+    public bool IsDirectAmmunitionMode =>
+        SelectedSourceMode.Code == DirectAmmunitionMode;
+
+    public bool IsAttackerTankMode =>
+        SelectedSourceMode.Code == AttackerTankMode;
+
+    public bool IsFieldWeaponMode =>
+        SelectedSourceMode.Code == FieldWeaponMode;
+
+    public TankProfile SelectedTargetTank
+    {
+        get => _selectedTargetTank;
+        set
+        {
+            if (ReferenceEquals(_selectedTargetTank, value))
+            {
+                return;
+            }
+
+            _selectedTargetTank = value;
+            _synchronizingArmour = true;
+            _targetArmourHitPoints =
+                value.Durability.MaximumArmour *
+                _targetArmourPercent /
+                100;
+            _synchronizingArmour = false;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TargetArmourMaximum));
+            OnPropertyChanged(nameof(TargetArmourHitPoints));
+            Recalculate();
+        }
+    }
+
+    public AmmoProfile SelectedAmmunition
+    {
+        get => _selectedAmmunition;
+        set
+        {
+            if (ReferenceEquals(_selectedAmmunition, value))
+            {
+                return;
+            }
+
+            _selectedAmmunition = value;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public TankProfile SelectedAttackerTank
+    {
+        get => _selectedAttackerTank;
+        set
+        {
+            if (ReferenceEquals(_selectedAttackerTank, value))
+            {
+                return;
+            }
+
+            _selectedAttackerTank = value;
+            OnPropertyChanged();
+            ReplaceAttackerWeapons();
+            Recalculate();
+        }
+    }
+
+    public LabWeaponOption? SelectedAttackerWeapon
+    {
+        get => _selectedAttackerWeapon;
+        set
+        {
+            if (ReferenceEquals(_selectedAttackerWeapon, value))
+            {
+                return;
+            }
+
+            _selectedAttackerWeapon = value;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public FieldWeaponProfile SelectedFieldWeapon
+    {
+        get => _selectedFieldWeapon;
+        set
+        {
+            if (ReferenceEquals(_selectedFieldWeapon, value))
+            {
+                return;
+            }
+
+            _selectedFieldWeapon = value;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public double DistanceMetres
+    {
+        get => _distanceMetres;
+        set
+        {
+            var normalized = Math.Clamp(value, 0, 500);
+            if (Math.Abs(_distanceMetres - normalized) < 0.001)
+            {
+                return;
+            }
+
+            _distanceMetres = normalized;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public double AttackBearingDegrees
+    {
+        get => _attackBearingDegrees;
+        set
+        {
+            var normalized = AttackDirectionGeometry.Normalize(value);
+            if (Math.Abs(_attackBearingDegrees - normalized) < 0.001)
+            {
+                return;
+            }
+
+            _attackBearingDegrees = normalized;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public double TargetArmourPercent
+    {
+        get => _targetArmourPercent;
+        set
+        {
+            var normalized = Math.Clamp(value, 0, 100);
+            if (Math.Abs(_targetArmourPercent - normalized) < 0.001)
+            {
+                return;
+            }
+
+            _targetArmourPercent = normalized;
+            OnPropertyChanged();
+
+            if (!_synchronizingArmour)
+            {
+                _synchronizingArmour = true;
+                _targetArmourHitPoints =
+                    TargetArmourMaximum *
+                    normalized /
+                    100;
+                OnPropertyChanged(nameof(TargetArmourHitPoints));
+                _synchronizingArmour = false;
+            }
+
+            Recalculate();
+        }
+    }
+
+    public double TargetArmourHitPoints
+    {
+        get => _targetArmourHitPoints;
+        set
+        {
+            var normalized = Math.Clamp(value, 0, TargetArmourMaximum);
+            if (Math.Abs(_targetArmourHitPoints - normalized) < 0.001)
+            {
+                return;
+            }
+
+            _targetArmourHitPoints = normalized;
+            OnPropertyChanged();
+
+            if (!_synchronizingArmour)
+            {
+                _synchronizingArmour = true;
+                _targetArmourPercent =
+                    TargetArmourMaximum <= 0
+                        ? 0
+                        : normalized / TargetArmourMaximum * 100;
+                OnPropertyChanged(nameof(TargetArmourPercent));
+                _synchronizingArmour = false;
+            }
+
+            Recalculate();
+        }
+    }
+
+    public double TargetHealthPercent
+    {
+        get => _targetHealthPercent;
+        set
+        {
+            var normalized = Math.Clamp(value, 1, 100);
+            if (Math.Abs(_targetHealthPercent - normalized) < 0.001)
+            {
+                return;
+            }
+
+            _targetHealthPercent = normalized;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public double TargetArmourMaximum =>
+        SelectedTargetTank.Durability.MaximumArmour;
+
+    public string TargetSummary { get; private set; } = string.Empty;
+
+    public string SelectedAttackSummary { get; private set; } = string.Empty;
+
+    public string CurrentDamageTypeIcon { get; private set; } = string.Empty;
+
+    public string BearingDisplay { get; private set; } = string.Empty;
+
+    public string HitZoneDisplay { get; private set; } = string.Empty;
+
+    public string ImpactAngleDisplay { get; private set; } = string.Empty;
+
+    public string DistanceDisplay { get; private set; } = string.Empty;
+
+    public string ArmourPercentDisplay { get; private set; } = string.Empty;
+
+    public string ArmourHitPointsDisplay { get; private set; } = string.Empty;
+
+    public string HealthPercentDisplay { get; private set; } = string.Empty;
+
+    public bool IsShotInWeaponRange { get; private set; }
+
+    public double FinalPenetrationChancePercent { get; private set; }
+
+    public string FinalPenetrationChanceDisplay { get; private set; } = string.Empty;
+
+    public string ArmourBasedChanceDisplay { get; private set; } = string.Empty;
+
+    public string RangeBonusDisplay { get; private set; } = string.Empty;
+
+    public string AngleBonusDisplay { get; private set; } = string.Empty;
+
+    public string ArmourInteractionDisplay { get; private set; } = string.Empty;
+
+    public string RawDamageDisplay { get; private set; } = string.Empty;
+
+    public string DamageAfterResistanceDisplay { get; private set; } = string.Empty;
+
+    public string ResistanceDisplay { get; private set; } = string.Empty;
+
+    public string ArmourWearDisplay { get; private set; } = string.Empty;
+
+    public string ArmourAfterHitDisplay { get; private set; } = string.Empty;
+
+    public string NextPenetrationChanceDisplay { get; private set; } = string.Empty;
+
+    public string DisablePenetrationsDisplay { get; private set; } = string.Empty;
+
+    public string DestroyPenetrationsDisplay { get; private set; } = string.Empty;
+
+    public string DisableExpectedShotsDisplay { get; private set; } = string.Empty;
+
+    public string DestroyExpectedShotsDisplay { get; private set; } = string.Empty;
+
+    public string SustainedRateDisplay { get; private set; } = string.Empty;
+
+    public string RawDamagePerMinuteDisplay { get; private set; } = string.Empty;
+
+    public string ExpectedDamagePerMinuteDisplay { get; private set; } = string.Empty;
+
+    public string ExpectedTimeToDisableDisplay { get; private set; } = string.Empty;
+
+    public string ExpectedTimeToDestroyDisplay { get; private set; } = string.Empty;
+
+    public string TrackCriticalChanceDisplay { get; private set; } = string.Empty;
+
+    public string FuelCriticalChanceDisplay { get; private set; } = string.Empty;
+
+    public string TurretCriticalChanceDisplay { get; private set; } = string.Empty;
+
+    public string CriticalChanceNote { get; private set; } = string.Empty;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void ReplaceAttackerWeapons()
+    {
+        AttackerWeaponOptions.Clear();
+        AttackerWeaponRows.Clear();
+
+        foreach (var weapon in SelectedAttackerTank.Weapons)
+        {
+            foreach (var ammunition in weapon.CompatibleAmmunition)
+            {
+                AttackerWeaponOptions.Add(new LabWeaponOption(
+                    weapon,
+                    ammunition));
+            }
+
+            AttackerWeaponRows.Add(new LabWeaponSummaryRow(
+                weapon.Name,
+                string.Join(
+                    " / ",
+                    weapon.CompatibleAmmunition.Select(item => item.Name)),
+                Range(weapon),
+                weapon.MagazineCapacity.ToString(CultureInfo.CurrentCulture),
+                Seconds(weapon.FiringCycleSeconds),
+                Seconds(weapon.ReloadSeconds),
+                weapon.DedicatedAmmoCapacity?.ToString(
+                    CultureInfo.CurrentCulture) ?? "—"));
+        }
+
+        _selectedAttackerWeapon =
+            AttackerWeaponOptions.FirstOrDefault(item =>
+                item.Ammunition.IsArmouredCombatAmmunition) ??
+            AttackerWeaponOptions.FirstOrDefault();
+        OnPropertyChanged(nameof(SelectedAttackerWeapon));
+    }
+
+    private void Recalculate()
+    {
+        var ammunition = CurrentAmmunition;
+        CurrentDamageTypeIcon =
+            DamageTypeIconCatalog.GetResourcePath(ammunition.DamageType);
+        var weaponMultiplier = CurrentWeapon?.DamageMultiplier ?? 1;
+        var target = SelectedTargetTank;
+        var targetHealth =
+            target.Durability.MaximumHealth *
+            TargetHealthPercent /
+            100;
+        var state = new VehicleCombatState(
+            targetHealth,
+            TargetArmourHitPoints);
+        var geometry = AttackDirectionGeometry.Calculate(
+            AttackBearingDegrees);
+        IsShotInWeaponRange =
+            CurrentWeapon is null ||
+            (DistanceMetres >= CurrentWeapon.MinimumRangeMetres &&
+             DistanceMetres <= CurrentWeapon.MaximumRangeMetres);
+        var breakdown = PenetrationCalculator.Calculate(
+            target.Durability,
+            state,
+            ammunition,
+            new ShotContext(
+                DistanceMetres,
+                geometry.AngleBonusPercent));
+
+        FinalPenetrationChancePercent = !IsShotInWeaponRange
+            ? 0
+            : ammunition.RequiresTankArmourPenetration
+                ? breakdown.FinalChancePercent
+                : 100;
+        var damageMinimum = DamageCalculator.AfterResistance(
+            ammunition.MinimumRawDamage * weaponMultiplier,
+            ammunition,
+            target.Resistances);
+        var damageMaximum = DamageCalculator.AfterResistance(
+            ammunition.MaximumRawDamage * weaponMultiplier,
+            ammunition,
+            target.Resistances);
+        var averageRawDamage =
+            ammunition.AverageRawDamage *
+            weaponMultiplier;
+        var averageDamage =
+            (damageMinimum + damageMaximum) /
+            2;
+        var hit = ArmourWearCalculator.ApplyResolvedHit(
+            target,
+            state,
+            ammunition,
+            averageRawDamage,
+            penetrated: true);
+        var nextBreakdown = PenetrationCalculator.Calculate(
+            target.Durability,
+            hit.StateAfter,
+            ammunition,
+            new ShotContext(
+                DistanceMetres,
+                geometry.AngleBonusPercent));
+        var nextChance = ammunition.RequiresTankArmourPenetration
+            ? nextBreakdown.FinalChancePercent
+            : 100;
+        var resistanceMultiplier = target.Resistances
+            .GetDamageTakenMultiplier(ammunition.DamageType);
+
+        var disablePenetrations = HitsToDisable(
+            targetHealth,
+            target.DisabledBelowHealth,
+            averageDamage);
+        var destroyPenetrations = HitsToDestroy(
+            targetHealth,
+            averageDamage);
+        var penetrationProbability =
+            FinalPenetrationChancePercent /
+            100;
+
+        TargetSummary = LocalizationService.Format(
+            "WikiLabTargetSummary",
+            Number(target.Durability.MaximumHealth),
+            Number(target.Durability.MaximumArmour),
+            Number(target.Durability.BasePenetrationChancePercent),
+            Number(target.Durability.MaximumPenetrationChancePercent),
+            Number(target.DisableThresholdPercent * 100));
+        SelectedAttackSummary = CurrentWeapon is null
+            ? LocalizationService.Format(
+                "WikiLabAmmunitionSummary",
+                ammunition.Name,
+                LocalizeDamageType(ammunition.DamageType))
+            : IsFieldWeaponMode
+                ? LocalizationService.Format(
+                    "WikiLabFieldWeaponSummary",
+                    Number(SelectedFieldWeapon.MaximumHealth),
+                    SelectedFieldWeapon.Resistances.Name,
+                    Number(
+                        SelectedFieldWeapon.DisableThresholdPercent *
+                        100),
+                    SelectedFieldWeapon.RequiresDeployment
+                        ? LocalizationService.Get(
+                            "WikiLabDeploymentRequired")
+                        : string.Empty)
+            : LocalizationService.Format(
+                "WikiLabWeaponSummary",
+                CurrentWeapon.Name,
+                ammunition.Name,
+                Range(CurrentWeapon),
+                CurrentWeapon.MagazineCapacity);
+        BearingDisplay = LocalizationService.Format(
+            "WikiLabDegrees",
+            Number(AttackBearingDegrees));
+        HitZoneDisplay = LocalizationService.Get(
+            $"WikiLabZone{geometry.Zone}");
+        ImpactAngleDisplay = geometry.Zone == AttackZone.Front
+            ? LocalizationService.Get("WikiLabFrontNoAngle")
+            : LocalizationService.Format(
+                "WikiLabImpactAngle",
+                Number(geometry.ImpactAngleDegrees));
+        DistanceDisplay = LocalizationService.Format(
+            "WikiLabMetres",
+            Number(DistanceMetres));
+        ArmourPercentDisplay =
+            $"{Number(TargetArmourPercent)}%";
+        ArmourHitPointsDisplay = LocalizationService.Format(
+            "WikiLabArmourHitPoints",
+            Number(TargetArmourHitPoints),
+            Number(TargetArmourMaximum));
+        HealthPercentDisplay =
+            $"{Number(TargetHealthPercent)}%";
+        FinalPenetrationChanceDisplay =
+            $"{Number(FinalPenetrationChancePercent)}%";
+        ArmourBasedChanceDisplay =
+            $"{Number(breakdown.ArmourBasedChancePercent)}%";
+        RangeBonusDisplay =
+            $"+{Number(breakdown.RangeBonusPercent)}";
+        AngleBonusDisplay =
+            $"+{Number(breakdown.AngleBonusPercent)}";
+        ArmourInteractionDisplay = !IsShotInWeaponRange
+            ? LocalizationService.Get("WikiLabOutOfWeaponRange")
+            : ammunition.RequiresTankArmourPenetration
+                ? LocalizationService.Get("WikiArmourCanDeflect")
+                : LocalizationService.Get("WikiArmourBypasses");
+        RawDamageDisplay = Damage(
+            ammunition.MinimumRawDamage * weaponMultiplier,
+            ammunition.MaximumRawDamage * weaponMultiplier);
+        DamageAfterResistanceDisplay = Damage(
+            damageMinimum,
+            damageMaximum);
+        ResistanceDisplay =
+            $"{Number(resistanceMultiplier * 100)}%";
+        ArmourWearDisplay =
+            Number(hit.ArmourDamageApplied);
+        ArmourAfterHitDisplay = LocalizationService.Format(
+            "WikiLabArmourAfterHit",
+            Number(hit.StateAfter.Armour),
+            Number(
+                hit.StateAfter.Armour /
+                target.Durability.MaximumArmour *
+                100));
+        NextPenetrationChanceDisplay =
+            $"{Number(nextChance)}%";
+        DisablePenetrationsDisplay = HitCount(disablePenetrations);
+        DestroyPenetrationsDisplay = HitCount(destroyPenetrations);
+        DisableExpectedShotsDisplay = ExpectedShots(
+            disablePenetrations,
+            penetrationProbability);
+        DestroyExpectedShotsDisplay = ExpectedShots(
+            destroyPenetrations,
+            penetrationProbability);
+
+        if (CurrentWeapon is null)
+        {
+            SustainedRateDisplay = "—";
+            RawDamagePerMinuteDisplay = "—";
+            ExpectedDamagePerMinuteDisplay = "—";
+            ExpectedTimeToDisableDisplay = "—";
+            ExpectedTimeToDestroyDisplay = "—";
+        }
+        else
+        {
+            var effectiveness = WeaponEffectivenessCalculator.Calculate(
+                target,
+                state,
+                CurrentWeapon,
+                ammunition,
+                new ShotContext(
+                    DistanceMetres,
+                    geometry.AngleBonusPercent));
+            SustainedRateDisplay = LocalizationService.Format(
+                "WikiLabRoundsPerMinute",
+                Number(effectiveness.SustainedRoundsPerMinute));
+            RawDamagePerMinuteDisplay = Number(
+                effectiveness.RawDamagePerMinute);
+            ExpectedDamagePerMinuteDisplay = Number(
+                effectiveness.ExpectedDamagePerMinute);
+            ExpectedTimeToDisableDisplay = Duration(
+                effectiveness.ExpectedTimeToDisableSeconds);
+            ExpectedTimeToDestroyDisplay = Duration(
+                effectiveness.ExpectedTimeToDestroySeconds);
+        }
+
+        TrackCriticalChanceDisplay = CriticalChance(
+            VehicleSubsystem.Tracks,
+            VehicleSubsystemTargets.Tracks,
+            ammunition);
+        FuelCriticalChanceDisplay = CriticalChance(
+            VehicleSubsystem.FuelTank,
+            VehicleSubsystemTargets.FuelTank,
+            ammunition);
+        TurretCriticalChanceDisplay = CriticalChance(
+            VehicleSubsystem.TurretOrCannon,
+            VehicleSubsystemTargets.TurretOrCannon,
+            ammunition);
+        CriticalChanceNote = ammunition.CanDisableSubsystems
+            ? LocalizationService.Get("WikiLabCriticalConditional")
+            : LocalizationService.Get("WikiLabCriticalUnavailable");
+
+        NotifyCalculatedProperties();
+    }
+
+    private AmmoProfile CurrentAmmunition =>
+        IsDirectAmmunitionMode
+            ? SelectedAmmunition
+            : IsFieldWeaponMode
+                ? SelectedFieldWeapon.Weapon.CompatibleAmmunition[0]
+                : SelectedAttackerWeapon?.Ammunition ?? SelectedAmmunition;
+
+    private WeaponProfile? CurrentWeapon =>
+        IsAttackerTankMode
+            ? SelectedAttackerWeapon?.Weapon
+            : IsFieldWeaponMode
+                ? SelectedFieldWeapon.Weapon
+                : null;
+
+    private string CriticalChance(
+        VehicleSubsystem subsystem,
+        VehicleSubsystemTargets targetFlag,
+        AmmoProfile ammunition)
+    {
+        if (!ammunition.CanDisableSubsystems ||
+            (ammunition.DisableableSubsystems & targetFlag) == 0 ||
+            !SelectedTargetTank.SubsystemDisableChances.TryGetValue(
+                subsystem,
+                out var baseChance))
+        {
+            return "0%";
+        }
+
+        return $"{Number(Math.Clamp(
+            baseChance *
+            ammunition.SubsystemDisableChanceMultiplier *
+            100,
+            0,
+            100))}%";
+    }
+
+    private static int? HitsToDestroy(double health, double damage)
+    {
+        if (damage <= 0)
+        {
+            return null;
+        }
+
+        return Math.Max(0, (int)Math.Ceiling(health / damage));
+    }
+
+    private static int? HitsToDisable(
+        double health,
+        double disabledBelowHealth,
+        double damage)
+    {
+        if (health < disabledBelowHealth)
+        {
+            return 0;
+        }
+
+        if (damage <= 0)
+        {
+            return null;
+        }
+
+        var difference = health - disabledBelowHealth;
+        return Math.Max(1, (int)Math.Floor(difference / damage) + 1);
+    }
+
+    private static string HitCount(int? hits) =>
+        hits?.ToString(CultureInfo.CurrentCulture) ?? "∞";
+
+    private static string ExpectedShots(int? hits, double probability)
+    {
+        if (hits is null || probability <= 0)
+        {
+            return "∞";
+        }
+
+        return Math.Ceiling(hits.Value / probability)
+            .ToString(CultureInfo.CurrentCulture);
+    }
+
+    private static string Damage(double minimum, double maximum) =>
+        Math.Abs(minimum - maximum) < 0.001
+            ? Number(minimum)
+            : $"{Number(minimum)}–{Number(maximum)}";
+
+    private static string Range(WeaponProfile weapon) =>
+        weapon.MinimumRangeMetres > 0
+            ? LocalizationService.Format(
+                "WikiLabRangeBand",
+                Number(weapon.MinimumRangeMetres),
+                Number(weapon.MaximumRangeMetres))
+            : LocalizationService.Format(
+                "WikiLabRangeMaximum",
+                Number(weapon.MaximumRangeMetres));
+
+    private static string Seconds(double value) =>
+        LocalizationService.Format(
+            "WikiLabSeconds",
+            Number(value));
+
+    private static string Duration(double seconds)
+    {
+        if (double.IsPositiveInfinity(seconds) ||
+            double.IsNaN(seconds))
+        {
+            return "∞";
+        }
+
+        if (seconds < 60)
+        {
+            return Seconds(seconds);
+        }
+
+        var wholeMinutes = (int)(seconds / 60);
+        var remainingSeconds = seconds - wholeMinutes * 60;
+        return LocalizationService.Format(
+            "WikiLabTimeMinutes",
+            wholeMinutes,
+            Number(remainingSeconds));
+    }
+
+    private static string LocalizeDamageType(DamageType damageType) =>
+        LocalizationService.Get($"WikiDamageType{damageType}");
+
+    private static string Number(double value) =>
+        value.ToString("0.##", CultureInfo.CurrentCulture);
+
+    private void NotifyCalculatedProperties()
+    {
+        OnPropertyChanged(nameof(TargetSummary));
+        OnPropertyChanged(nameof(SelectedAttackSummary));
+        OnPropertyChanged(nameof(CurrentDamageTypeIcon));
+        OnPropertyChanged(nameof(BearingDisplay));
+        OnPropertyChanged(nameof(HitZoneDisplay));
+        OnPropertyChanged(nameof(ImpactAngleDisplay));
+        OnPropertyChanged(nameof(DistanceDisplay));
+        OnPropertyChanged(nameof(ArmourPercentDisplay));
+        OnPropertyChanged(nameof(ArmourHitPointsDisplay));
+        OnPropertyChanged(nameof(HealthPercentDisplay));
+        OnPropertyChanged(nameof(IsShotInWeaponRange));
+        OnPropertyChanged(nameof(FinalPenetrationChancePercent));
+        OnPropertyChanged(nameof(FinalPenetrationChanceDisplay));
+        OnPropertyChanged(nameof(ArmourBasedChanceDisplay));
+        OnPropertyChanged(nameof(RangeBonusDisplay));
+        OnPropertyChanged(nameof(AngleBonusDisplay));
+        OnPropertyChanged(nameof(ArmourInteractionDisplay));
+        OnPropertyChanged(nameof(RawDamageDisplay));
+        OnPropertyChanged(nameof(DamageAfterResistanceDisplay));
+        OnPropertyChanged(nameof(ResistanceDisplay));
+        OnPropertyChanged(nameof(ArmourWearDisplay));
+        OnPropertyChanged(nameof(ArmourAfterHitDisplay));
+        OnPropertyChanged(nameof(NextPenetrationChanceDisplay));
+        OnPropertyChanged(nameof(DisablePenetrationsDisplay));
+        OnPropertyChanged(nameof(DestroyPenetrationsDisplay));
+        OnPropertyChanged(nameof(DisableExpectedShotsDisplay));
+        OnPropertyChanged(nameof(DestroyExpectedShotsDisplay));
+        OnPropertyChanged(nameof(SustainedRateDisplay));
+        OnPropertyChanged(nameof(RawDamagePerMinuteDisplay));
+        OnPropertyChanged(nameof(ExpectedDamagePerMinuteDisplay));
+        OnPropertyChanged(nameof(ExpectedTimeToDisableDisplay));
+        OnPropertyChanged(nameof(ExpectedTimeToDestroyDisplay));
+        OnPropertyChanged(nameof(TrackCriticalChanceDisplay));
+        OnPropertyChanged(nameof(FuelCriticalChanceDisplay));
+        OnPropertyChanged(nameof(TurretCriticalChanceDisplay));
+        OnPropertyChanged(nameof(CriticalChanceNote));
+    }
+
+    private void OnPropertyChanged(
+        [CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(
+            this,
+            new PropertyChangedEventArgs(propertyName));
+}
+
+public enum AttackZone
+{
+    Front,
+    RightSide,
+    Rear,
+    LeftSide
+}
+
+public sealed record AttackDirectionResult(
+    double BearingDegrees,
+    AttackZone Zone,
+    double ImpactAngleDegrees,
+    double AngleBonusPercent);
+
+public static class AttackDirectionGeometry
+{
+    public static AttackDirectionResult Calculate(double bearingDegrees)
+    {
+        var bearing = Normalize(bearingDegrees);
+        AttackZone zone;
+        double faceCentre;
+
+        if (bearing < 45 || bearing >= 315)
+        {
+            zone = AttackZone.Front;
+            faceCentre = 0;
+        }
+        else if (bearing < 135)
+        {
+            zone = AttackZone.RightSide;
+            faceCentre = 90;
+        }
+        else if (bearing < 225)
+        {
+            zone = AttackZone.Rear;
+            faceCentre = 180;
+        }
+        else
+        {
+            zone = AttackZone.LeftSide;
+            faceCentre = 270;
+        }
+
+        var difference = SmallestDifference(bearing, faceCentre);
+        var impactAngle = Math.Clamp(90 - difference, 0, 90);
+        var angleBonus = zone == AttackZone.Front
+            ? 0
+            : ApproximateAngleBonus(impactAngle);
+
+        return new AttackDirectionResult(
+            bearing,
+            zone,
+            impactAngle,
+            angleBonus);
+    }
+
+    public static double Normalize(double degrees)
+    {
+        var normalized = degrees % 360;
+        return normalized < 0
+            ? normalized + 360
+            : normalized;
+    }
+
+    private static double ApproximateAngleBonus(double impactAngle)
+    {
+        if (impactAngle < 45)
+        {
+            return 0;
+        }
+
+        if (impactAngle >= 75)
+        {
+            return 40;
+        }
+
+        return 30 + (impactAngle - 45) / 30 * 10;
+    }
+
+    private static double SmallestDifference(double first, double second)
+    {
+        var difference = Math.Abs(first - second) % 360;
+        return Math.Min(difference, 360 - difference);
+    }
+}
+
+public sealed record LabWeaponOption(
+    WeaponProfile Weapon,
+    AmmoProfile Ammunition)
+{
+    public string DisplayName =>
+        $"{Weapon.Name}  •  {Ammunition.Name}";
+}
+
+public sealed record LabWeaponSummaryRow(
+    string Weapon,
+    string Ammunition,
+    string Range,
+    string Magazine,
+    string FiringCycle,
+    string Reload,
+    string Reserve);

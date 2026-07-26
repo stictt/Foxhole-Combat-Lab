@@ -1,0 +1,988 @@
+<Window x:Class="FoxholeCombatSim.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:FoxholeCombatSim.Desktop.Converters"
+        Title="{DynamicResource AppTitle}"
+        Width="1420"
+        Height="900"
+        MinWidth="1040"
+        MinHeight="720"
+        Background="{StaticResource WindowBrush}"
+        Foreground="{StaticResource TextBrush}"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <converters:InverseBooleanToVisibilityConverter
+            x:Key="InverseBoolToVisibility" />
+        <DataTemplate x:Key="PercentItemTemplate">
+            <TextBlock>
+                <Run Text="{Binding Mode=OneWay}" />
+                <Run Text="%" />
+            </TextBlock>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="72" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="38" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Background="#151B18"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid Margin="24,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="FOXHOLE"
+                                   FontSize="19"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource AccentBrush}" />
+                        <TextBlock FontSize="19"
+                                   FontWeight="SemiBold">
+                            <Run Text="  //  " />
+                            <Run Text="{DynamicResource HeaderProduct}" />
+                        </TextBlock>
+                        
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource HeaderSubtitle}"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Content="{DynamicResource WikiButton}"
+                        Click="OpenWiki"
+                        Padding="14,7"
+                        Margin="0,0,18,0"
+                        VerticalAlignment="Center"
+                        Foreground="{StaticResource AccentBrush}"
+                        BorderBrush="{StaticResource AccentBrush}" />
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="0,0,20,0">
+                    <TextBlock Text="{DynamicResource ResearchModeLabel}"
+                               Style="{StaticResource SectionTitleStyle}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <ComboBox Width="210"
+                              ItemsSource="{Binding ResearchModes}"
+                              SelectedItem="{Binding SelectedResearchMode}"
+                              DisplayMemberPath="DisplayName"
+                              IsEnabled="{Binding IsNotBusy}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource LanguageLabel}"
+                               Style="{StaticResource SectionTitleStyle}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <ComboBox Width="130"
+                              ItemsSource="{Binding Languages}"
+                              SelectedItem="{Binding SelectedLanguage}"
+                              DisplayMemberPath="DisplayName"
+                              Margin="0,0,12,0" />
+                    <Border Background="#222A26"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="10,5">
+                        <TextBlock Text="{DynamicResource GameDataVersion}"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1"
+              Margin="20"
+              Visibility="{Binding IsDuelMode,
+                  Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="420" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0"
+                  IsEnabled="{Binding IsNotBusy}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer Grid.Row="0"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource BattlePair}"
+                                       Style="{StaticResource SectionTitleStyle}" />
+
+                            <TextBlock Text="{DynamicResource VehicleRoster}"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       FontSize="11"
+                                       Margin="0,13,0,5" />
+                            <ComboBox ItemsSource="{Binding VehicleFilters}"
+                                      SelectedItem="{Binding SelectedVehicleFilter}"
+                                      DisplayMemberPath="DisplayName" />
+                            <TextBlock Text="{Binding VehicleRosterSummary}"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       FontSize="11"
+                                       Margin="0,6,0,0" />
+
+                            <Border Height="1"
+                                    Background="{StaticResource BorderBrush}"
+                                    Margin="0,12,0,0" />
+
+                            <TextBlock Text="{DynamicResource Warden}"
+                                       Margin="0,12,0,5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource WardenBrush}" />
+                            <ComboBox ItemsSource="{Binding WardenTanks}"
+                                      SelectedItem="{Binding SelectedWarden}"
+                                      ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                            <TextBlock Text="{Binding WardenSummary}"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       Margin="0,7,0,3"
+                                       TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding WardenWeapons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" />
+                                                <TextBlock Text="{Binding Details}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="11" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Height="1"
+                                    Background="{StaticResource BorderBrush}"
+                                    Margin="0,13" />
+
+                            <TextBlock Text="{DynamicResource Colonial}"
+                                       Margin="0,0,0,5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource ColonialBrush}" />
+                            <ComboBox ItemsSource="{Binding ColonialTanks}"
+                                      SelectedItem="{Binding SelectedColonial}"
+                                      ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                            <TextBlock Text="{Binding ColonialSummary}"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       Margin="0,7,0,3"
+                                       TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding ColonialWeapons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" />
+                                                <TextBlock Text="{Binding Details}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="11" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource SimulationParameters}"
+                                       Style="{StaticResource SectionTitleStyle}" />
+
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="126" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource RunsPerScenario}"
+                                           VerticalAlignment="Center" />
+                                <ComboBox Grid.Column="1"
+                                          ItemsSource="{Binding IterationOptions}"
+                                          SelectedItem="{Binding SelectedIterations}" />
+                            </Grid>
+
+                            <TextBlock Margin="0,14,0,5">
+                                <Run Text="{DynamicResource DistancePrefix}" />
+                                <Run Text="{Binding DistanceMetres, StringFormat={}{0:0}, Mode=OneWay}" />
+                                <Run Text="{DynamicResource MetresSuffix}" />
+                            </TextBlock>
+                            <Slider Minimum="0"
+                                    Maximum="250"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding DistanceMetres}" />
+
+                            <TextBlock Margin="0,12,0,5">
+                                <Run Text="{DynamicResource AnglePrefix}" />
+                                <Run Text="{Binding AngleMaximumPercent, StringFormat={}{0:0}, Mode=OneWay}" />
+                                <Run Text="{DynamicResource PercentagePointsSuffix}" />
+                            </TextBlock>
+                            <Slider Minimum="0"
+                                    Maximum="60"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    Value="{Binding AngleMaximumPercent}" />
+
+                            <Grid Margin="0,16,0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Scenarios}"
+                                           Grid.ColumnSpan="3"
+                                           Style="{StaticResource SectionTitleStyle}" />
+                            </Grid>
+                            <TextBlock Text="{DynamicResource ScenarioSettingsHint}"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       ToolTip="{Binding SettingsPath}"
+                                       Margin="0,0,0,7" />
+                            <Grid Margin="0,0,0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1"
+                                           Text="{DynamicResource Warden}"
+                                           Foreground="{StaticResource WardenBrush}"
+                                           FontSize="11" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{DynamicResource Colonial}"
+                                           Foreground="{StaticResource ColonialBrush}"
+                                           FontSize="11"
+                                           Margin="7,0,0,0" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding ArmourScenarios}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding NumberLabel}"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
+                                            <ComboBox Grid.Column="1"
+                                                      ItemsSource="{Binding ArmourOptions}"
+                                                      SelectedItem="{Binding WardenArmourPercent}"
+                                                      ItemTemplate="{StaticResource PercentItemTemplate}" />
+                                            <ComboBox Grid.Column="2"
+                                                      ItemsSource="{Binding ArmourOptions}"
+                                                      SelectedItem="{Binding ColonialArmourPercent}"
+                                                      ItemTemplate="{StaticResource PercentItemTemplate}"
+                                                      Margin="7,0,0,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <CheckBox Content="{DynamicResource OpeningShot}"
+                                      IsChecked="{Binding GrantOpeningShot}"
+                                      Margin="0,10,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Row="1"
+                      Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0"
+                            Content="{DynamicResource RunSimulation}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Click="RunSimulation" />
+                    <Button Grid.Column="2"
+                            Content="{DynamicResource ExportCsv}"
+                            IsEnabled="{Binding CanExport}"
+                            Click="ExportCsv" />
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Column="2">
+                <Border Style="{StaticResource CardStyle}"
+                        Visibility="{Binding HasResults,
+                            Converter={StaticResource InverseBoolToVisibility}}">
+                    <StackPanel HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                MaxWidth="520">
+                        <TextBlock Text="{DynamicResource ReadyForResearch}"
+                                   Style="{StaticResource SectionTitleStyle}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource EmptyStateTitle}"
+                                   FontSize="22"
+                                   FontWeight="SemiBold"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="0,16,0,9" />
+                        <TextBlock Text="{DynamicResource EmptyStateDescription}"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding HasResults,
+                                  Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="260" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource SimulationResult}"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock FontSize="22"
+                                               FontWeight="SemiBold"
+                                               Margin="0,8,0,3">
+                                        <Run Text="{Binding SelectedWarden.CommonName, Mode=OneWay}" />
+                                        <Run Text="{DynamicResource Against}" />
+                                        <Run Text="{Binding SelectedColonial.CommonName, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock Foreground="{StaticResource MutedTextBrush}">
+                                        <Run Text="{Binding SelectedIterations, StringFormat={}{0:N0}, Mode=OneWay}" />
+                                        <Run Text="{DynamicResource RunsCalculationPrefix}" />
+                                        <Run Text="{Binding LastDurationText, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1"
+                                          ItemsSource="{Binding Results}"
+                                          SelectedItem="{Binding SelectedResult}"
+                                          DisplayMemberPath="Scenario"
+                                          VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <UniformGrid Columns="4" Margin="0,12,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,9,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WardenVictory}"
+                                               Style="{StaticResource SectionTitleStyle}"
+                                               Foreground="{StaticResource WardenBrush}" />
+                                    <TextBlock Text="{Binding SelectedResult.WardenWinDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="3,0,6,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource ColonialVictory}"
+                                               Style="{StaticResource SectionTitleStyle}"
+                                               Foreground="{StaticResource ColonialBrush}" />
+                                    <TextBlock Text="{Binding SelectedResult.ColonialWinDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="6,0,3,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource MutualDestruction}"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock Text="{Binding SelectedResult.MutualDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="9,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource AverageTime}"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock Text="{Binding SelectedResult.DurationDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource ScenarioComparison}"
+                                           Style="{StaticResource SectionTitleStyle}" />
+                                <ItemsControl ItemsSource="{Binding Results}" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,7">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="8" />
+                                                    <RowDefinition Height="8" />
+                                                </Grid.RowDefinitions>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Scenario}"
+                                                                   FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding ArmourCaption}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   FontSize="11" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1"
+                                                                Orientation="Horizontal"
+                                                                VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding WardenWinDisplay}"
+                                                                   Foreground="{StaticResource WardenBrush}"
+                                                                   FontWeight="SemiBold" />
+                                                        <TextBlock Text="  /  "
+                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                        <TextBlock Text="{Binding ColonialWinDisplay}"
+                                                                   Foreground="{StaticResource ColonialBrush}"
+                                                                   FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <ProgressBar Grid.Row="1"
+                                                             Minimum="0"
+                                                             Maximum="100"
+                                                             Value="{Binding WardenWinPercent}"
+                                                             Foreground="{StaticResource WardenBrush}"
+                                                             Background="#222927"
+                                                             BorderThickness="0"
+                                                             Height="6" />
+                                                <ProgressBar Grid.Row="2"
+                                                             Minimum="0"
+                                                             Maximum="100"
+                                                             Value="{Binding ColonialWinPercent}"
+                                                             Foreground="{StaticResource ColonialBrush}"
+                                                             Background="#222927"
+                                                             BorderThickness="0"
+                                                             Height="6" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource DetailedStatistics}"
+                                           Style="{StaticResource SectionTitleStyle}"
+                                           Margin="0,0,0,8" />
+                                <DataGrid ItemsSource="{Binding Results}"
+                                          SelectedItem="{Binding SelectedResult}"
+                                          AutoGenerateColumns="False"
+                                          AlternationCount="2">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="{DynamicResource Scenario}"
+                                                            Binding="{Binding Scenario}"
+                                                            Width="*" />
+                                        <DataGridTextColumn Header="{DynamicResource Warden}"
+                                                            Binding="{Binding WardenWinPercent,
+                                                                StringFormat={}{0:0.00}%}"
+                                                            Width="90" />
+                                        <DataGridTextColumn Header="{DynamicResource Colonial}"
+                                                            Binding="{Binding ColonialWinPercent,
+                                                                StringFormat={}{0:0.00}%}"
+                                                            Width="90" />
+                                        <DataGridTextColumn Header="{DynamicResource MutualShort}"
+                                                            Binding="{Binding MutualDestructionPercent,
+                                                                StringFormat={}{0:0.00}%}"
+                                                            Width="90" />
+                                        <DataGridTextColumn Header="{DynamicResource Time}"
+                                                            Binding="{Binding DurationDisplay}"
+                                                            Width="80" />
+                                        <DataGridTextColumn Header="{DynamicResource Shots}"
+                                                            Binding="{Binding AverageShots,
+                                                                StringFormat={}{0:0.0}}"
+                                                            Width="85" />
+                                        <DataGridTextColumn Header="{DynamicResource Penetrations}"
+                                                            Binding="{Binding AveragePenetrations,
+                                                                StringFormat={}{0:0.0}}"
+                                                            Width="85" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Margin="4,10,4,2"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="{DynamicResource ModelLimitations}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="1"
+              Margin="20"
+              Visibility="{Binding IsMassComparisonMode,
+                  Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="420" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0"
+                  IsEnabled="{Binding IsNotBusy}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer Grid.Row="0"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource MassSetup}"
+                                           Style="{StaticResource SectionTitleStyle}" />
+
+                                <TextBlock Text="{DynamicResource MassSubjectFaction}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="11"
+                                           Margin="0,13,0,5" />
+                                <ComboBox ItemsSource="{Binding MassFactions}"
+                                          SelectedItem="{Binding SelectedMassFaction}"
+                                          DisplayMemberPath="DisplayName" />
+
+                                <TextBlock Text="{DynamicResource MassOpponentRoster}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="11"
+                                           Margin="0,12,0,5" />
+                                <ComboBox ItemsSource="{Binding VehicleFilters}"
+                                          SelectedItem="{Binding SelectedMassVehicleFilter}"
+                                          DisplayMemberPath="DisplayName" />
+                                <TextBlock Text="{Binding MassOpponentCountText}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="11"
+                                           Margin="0,6,0,0" />
+                                <TextBlock Text="{DynamicResource MassOpponentAmmoRestriction}"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+
+                                <Border Height="1"
+                                        Background="{StaticResource BorderBrush}"
+                                        Margin="0,12,0,0" />
+
+                                <TextBlock Text="{DynamicResource MassSelectedTank}"
+                                           Margin="0,12,0,5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource AccentBrush}" />
+                                <ComboBox ItemsSource="{Binding MassSubjectTanks}"
+                                          SelectedItem="{Binding SelectedMassTank}"
+                                          ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                                <TextBlock Text="{Binding MassTankSummary}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Margin="0,7,0,3"
+                                           TextWrapping="Wrap" />
+                                <ItemsControl ItemsSource="{Binding MassWeapons}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsSelected}">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Text="{Binding Details}"
+                                                               Foreground="{StaticResource MutedTextBrush}"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource SimulationParameters}"
+                                           Style="{StaticResource SectionTitleStyle}" />
+
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="126" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource RunsPerScenario}"
+                                               VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="1"
+                                              ItemsSource="{Binding IterationOptions}"
+                                              SelectedItem="{Binding SelectedIterations}" />
+                                </Grid>
+
+                                <TextBlock Margin="0,14,0,5">
+                                    <Run Text="{DynamicResource DistancePrefix}" />
+                                    <Run Text="{Binding DistanceMetres,
+                                        StringFormat={}{0:0}, Mode=OneWay}" />
+                                    <Run Text="{DynamicResource MetresSuffix}" />
+                                </TextBlock>
+                                <Slider Minimum="0"
+                                        Maximum="250"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding DistanceMetres}" />
+
+                                <TextBlock Margin="0,12,0,5">
+                                    <Run Text="{DynamicResource AnglePrefix}" />
+                                    <Run Text="{Binding AngleMaximumPercent,
+                                        StringFormat={}{0:0}, Mode=OneWay}" />
+                                    <Run Text="{DynamicResource PercentagePointsSuffix}" />
+                                </TextBlock>
+                                <Slider Minimum="0"
+                                        Maximum="60"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding AngleMaximumPercent}" />
+
+                                <Grid Margin="0,16,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{DynamicResource Scenarios}"
+                                               Grid.ColumnSpan="3"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                </Grid>
+                                <TextBlock Text="{DynamicResource ScenarioSettingsHint}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           ToolTip="{Binding SettingsPath}"
+                                           Margin="0,0,0,7" />
+                                <Grid Margin="0,0,0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{DynamicResource Warden}"
+                                               Foreground="{StaticResource WardenBrush}"
+                                               FontSize="11" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{DynamicResource Colonial}"
+                                               Foreground="{StaticResource ColonialBrush}"
+                                               FontSize="11"
+                                               Margin="7,0,0,0" />
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding ArmourScenarios}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,3">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="34" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding NumberLabel}"
+                                                           Foreground="{StaticResource AccentBrush}"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" />
+                                                <ComboBox Grid.Column="1"
+                                                          ItemsSource="{Binding ArmourOptions}"
+                                                          SelectedItem="{Binding WardenArmourPercent}"
+                                                          ItemTemplate="{StaticResource PercentItemTemplate}" />
+                                                <ComboBox Grid.Column="2"
+                                                          ItemsSource="{Binding ArmourOptions}"
+                                                          SelectedItem="{Binding ColonialArmourPercent}"
+                                                          ItemTemplate="{StaticResource PercentItemTemplate}"
+                                                          Margin="7,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <CheckBox Content="{DynamicResource OpeningShot}"
+                                          IsChecked="{Binding GrantOpeningShot}"
+                                          Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Row="1"
+                      Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0"
+                            Content="{DynamicResource RunMassSimulation}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Click="RunMassSimulation" />
+                    <Button Grid.Column="2"
+                            Content="{DynamicResource ExportCsv}"
+                            IsEnabled="{Binding CanExportMass}"
+                            Click="ExportMassCsv" />
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Column="2">
+                <Border Style="{StaticResource CardStyle}"
+                        Visibility="{Binding HasMassResults,
+                            Converter={StaticResource InverseBoolToVisibility}}">
+                    <StackPanel HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                MaxWidth="540">
+                        <TextBlock Text="{DynamicResource MassReady}"
+                                   Style="{StaticResource SectionTitleStyle}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource MassEmptyTitle}"
+                                   FontSize="22"
+                                   FontWeight="SemiBold"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="0,16,0,9" />
+                        <TextBlock Text="{DynamicResource MassEmptyDescription}"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Visibility="{Binding HasMassResults,
+                                  Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource MassResult}"
+                                           Style="{StaticResource SectionTitleStyle}" />
+                                <TextBlock Text="{Binding MassHeaderTitle}"
+                                           FontSize="22"
+                                           FontWeight="SemiBold"
+                                           Margin="0,8,0,3" />
+                                <TextBlock Foreground="{StaticResource MutedTextBrush}">
+                                    <Run Text="{Binding SelectedIterations,
+                                        StringFormat={}{0:N0}, Mode=OneWay}" />
+                                    <Run Text="{DynamicResource RunsCalculationPrefix}" />
+                                    <Run Text="{Binding MassLastDurationText,
+                                        Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <UniformGrid Columns="3"
+                                     Margin="0,12,0,0">
+                            <Border Style="{StaticResource CardStyle}"
+                                    Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource MassAverageVictory}"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock Text="{Binding MassAverageWinDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}"
+                                    Margin="4,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource MassOpponentsTested}"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock Text="{Binding MassOpponentResultCountDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}"
+                                    Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource MassTotalBattles}"
+                                               Style="{StaticResource SectionTitleStyle}" />
+                                    <TextBlock Text="{Binding MassTotalBattlesDisplay}"
+                                               Style="{StaticResource MetricValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <ItemsControl ItemsSource="{Binding MassResults}"
+                                      Margin="0,12,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardStyle}"
+                                            Margin="0,0,0,12">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="46" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding RankDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource AccentBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Opponent.Name}"
+                                                               FontSize="17"
+                                                               FontWeight="SemiBold" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding OpponentClassDisplay}"
+                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                        <TextBlock Text="  ·  "
+                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                        <TextBlock Text="{Binding OpponentSummary}"
+                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2"
+                                                            Orientation="Horizontal"
+                                                            VerticalAlignment="Center">
+                                                    <StackPanel Margin="0,0,18,0">
+                                                        <TextBlock Text="{DynamicResource MassSubjectVictory}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   FontSize="11"
+                                                                   HorizontalAlignment="Right" />
+                                                        <TextBlock Text="{Binding SubjectAverageDisplay}"
+                                                                   Foreground="{StaticResource AccentBrush}"
+                                                                   FontSize="18"
+                                                                   FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Right" />
+                                                    </StackPanel>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource MassOpponentVictory}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   FontSize="11"
+                                                                   HorizontalAlignment="Right" />
+                                                        <TextBlock Text="{Binding OpponentAverageDisplay}"
+                                                                   Foreground="{StaticResource DangerBrush}"
+                                                                   FontSize="18"
+                                                                   FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Right" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <ItemsControl ItemsSource="{Binding Scenarios}"
+                                                          Margin="0,14,0,0">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Columns="4" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{StaticResource PanelRaisedBrush}"
+                                                                BorderBrush="{StaticResource BorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="5"
+                                                                Padding="10"
+                                                                Margin="3,0">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Scenario}"
+                                                                           FontWeight="SemiBold"
+                                                                           TextWrapping="Wrap"
+                                                                           MinHeight="34" />
+                                                                <Grid Margin="0,7,0,3">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding SubjectWinDisplay}"
+                                                                               Foreground="{StaticResource AccentBrush}"
+                                                                               FontWeight="SemiBold" />
+                                                                    <TextBlock Grid.Column="1"
+                                                                               Text="{Binding OpponentWinDisplay}"
+                                                                               Foreground="{StaticResource DangerBrush}"
+                                                                               FontWeight="SemiBold" />
+                                                                </Grid>
+                                                                <ProgressBar Minimum="0"
+                                                                             Maximum="100"
+                                                                             Value="{Binding SubjectWinPercent}"
+                                                                             Foreground="{StaticResource AccentBrush}"
+                                                                             Background="#222927"
+                                                                             BorderThickness="0"
+                                                                             Height="6" />
+                                                                <ProgressBar Minimum="0"
+                                                                             Maximum="100"
+                                                                             Value="{Binding OpponentWinPercent}"
+                                                                             Foreground="{StaticResource DangerBrush}"
+                                                                             Background="#222927"
+                                                                             BorderThickness="0"
+                                                                             Height="6"
+                                                                             Margin="0,2,0,0" />
+                                                                <TextBlock Text="{Binding DrawsDisplay}"
+                                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                                           FontSize="11"
+                                                                           Margin="0,6,0,0"
+                                                                           TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Margin="4,0,4,2"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="{DynamicResource ModelLimitations}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2"
+                Background="#151B18"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid Margin="20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ProgressBar Width="90"
+                                 Height="4"
+                                 IsIndeterminate="True"
+                                 Visibility="{Binding IsBusy,
+                                     Converter={StaticResource BoolToVisibility}}"
+                                 Foreground="{StaticResource AccentBrush}"
+                                 Background="#222927"
+                                 BorderThickness="0"
+                                 Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding StatusText}"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1"
+                           Text="{DynamicResource LocalCalculation}"
+                           Foreground="{StaticResource MutedTextBrush}"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

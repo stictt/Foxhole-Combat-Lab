@@ -1,0 +1,23 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Local builds and generated research output
+artifacts/
+results/
+publish/
+TestResults/
+*.trx
+
+# Local application state
+desktop-settings.json
+*.local.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp

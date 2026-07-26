@@ -1,0 +1,1636 @@
+<Window x:Class="FoxholeCombatSim.Desktop.WikiReferenceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource WikiWindowTitle}"
+        Width="1260"
+        Height="820"
+        MinWidth="980"
+        MinHeight="680"
+        Background="{StaticResource WindowBrush}"
+        Foreground="{StaticResource TextBrush}"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip">
+    <Window.Resources>
+        <Style x:Key="WikiTabItemStyle" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="15,11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabRoot"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="0,0,0,2"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground"
+                                        Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground"
+                                        Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="TabRoot"
+                                        Property="BorderBrush"
+                                        Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="TabRoot"
+                                        Property="Background"
+                                        Value="#1B211E" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WikiHeadingStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style x:Key="WikiLeadStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="Margin" Value="0,7,0,0" />
+        </Style>
+
+        <Style x:Key="WikiCardTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style x:Key="WikiCardBodyStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="Margin" Value="0,7,0,0" />
+        </Style>
+
+        <Style x:Key="WikiNoteStyle" TargetType="Border">
+            <Setter Property="Background" Value="#24281E" />
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="3,0,0,0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+
+        <Style x:Key="WikiPillStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PanelRaisedBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="11,7" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="78" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="46" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Background="#151B18"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid Margin="22,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="FOXHOLE  //  "
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource WikiHeaderTitle}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource WikiHeaderSubtitle}"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+                <Border Grid.Column="1"
+                        Background="#222A26"
+                        BorderBrush="{StaticResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="11,6"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource WikiVersionBadge}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <TabControl Grid.Row="1"
+                    Background="{StaticResource WindowBrush}"
+                    BorderThickness="0"
+                    Padding="0">
+            <TabItem Header="{DynamicResource WikiTabOverview}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="22,20,22,30">
+                        <TextBlock Text="{DynamicResource WikiOverviewTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiOverviewLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+
+                        <UniformGrid Columns="3" Margin="0,18,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiArmourCoreTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiArmourCoreBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiHealthCoreTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiHealthCoreBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiResistanceCoreTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiResistanceCoreBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <TextBlock Text="{DynamicResource WikiHitFlowTitle}"
+                                   Style="{StaticResource WikiCardTitleStyle}"
+                                   Margin="0,22,0,10" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource WikiHitFlow1}"
+                                           Style="{StaticResource WikiCardBodyStyle}"
+                                           Margin="0" />
+                                <TextBlock Text="{DynamicResource WikiHitFlow2}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                                <TextBlock Text="{DynamicResource WikiHitFlow3}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                                <TextBlock Text="{DynamicResource WikiHitFlow4}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                                <TextBlock Text="{DynamicResource WikiHitFlow5}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{DynamicResource WikiTacticsTitle}"
+                                   Style="{StaticResource WikiCardTitleStyle}"
+                                   Margin="0,22,0,10" />
+                        <UniformGrid Columns="2">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,10">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTacticsFrontTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTacticsFrontBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTacticsSideTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTacticsSideBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTacticsRearTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTacticsRearBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTacticsArcTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTacticsArcBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource WikiNoteStyle}" Margin="0,20,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource WikiGameVsModelTitle}"
+                                           Style="{StaticResource WikiCardTitleStyle}" />
+                                <TextBlock Text="{DynamicResource WikiGameVsModelBody}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabPenetration}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="22,20,22,30">
+                        <TextBlock Text="{DynamicResource WikiPenetrationTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiPenetrationLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,18,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource WikiFormulaTitle}"
+                                           Style="{StaticResource WikiCardTitleStyle}" />
+                                <TextBlock Text="P = M × max(P₀, min(S, P₁)) + R + A"
+                                           FontFamily="Consolas"
+                                           FontSize="24"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextBrush}"
+                                           Margin="0,13,0,10" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="P" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource WikiFormulaP}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="P₀" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" />
+                                    <TextBlock Grid.Row="0" Grid.Column="3" Text="{DynamicResource WikiFormulaP0}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="S" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource WikiFormulaS}" TextWrapping="Wrap" Margin="0,8,18,0" />
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="P₁" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="1" Grid.Column="3" Text="{DynamicResource WikiFormulaP1}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="M" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource WikiFormulaM}" TextWrapping="Wrap" Margin="0,8,18,0" />
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Text="R" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="2" Grid.Column="3" Text="{DynamicResource WikiFormulaR}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="A" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" Margin="0,8,0,0" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Text="{DynamicResource WikiFormulaA}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                </Grid>
+                                <TextBlock Text="{DynamicResource WikiFormulaCap}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,7,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiRangeBonusTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiRangeBonusBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="7,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiAngleBonusTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiAngleBonusBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <TextBlock Text="{DynamicResource WikiAmmoMultiplierTitle}"
+                                   Style="{StaticResource WikiCardTitleStyle}"
+                                   Margin="0,22,0,10" />
+                        <WrapPanel>
+                            <Border Style="{StaticResource WikiPillStyle}"><TextBlock Text="30mm  •  40mm  •  RPG     ×1" /></Border>
+                            <Border Style="{StaticResource WikiPillStyle}"><TextBlock Text="68mm  •  75mm  •  AP/RPG     ×1.5" /></Border>
+                            <Border Style="{StaticResource WikiPillStyle}"><TextBlock Text="94.5mm     ×2" /></Border>
+                            <Border Style="{StaticResource WikiPillStyle}"><TextBlock Text="ARC/RPG     ×2.5" /></Border>
+                        </WrapPanel>
+                        <Border Style="{StaticResource WikiNoteStyle}" Margin="0,5,0,0">
+                            <TextBlock Text="{DynamicResource WikiArcException}"
+                                       Style="{StaticResource WikiCardBodyStyle}"
+                                       Margin="0" />
+                        </Border>
+
+                        <TextBlock Text="{DynamicResource WikiExamplesTitle}"
+                                   Style="{StaticResource WikiCardTitleStyle}"
+                                   Margin="0,22,0,10" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource WikiExample1}"
+                                           Style="{StaticResource WikiCardBodyStyle}"
+                                           Margin="0" />
+                                <TextBlock Text="{DynamicResource WikiExample2}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                                <TextBlock Text="{DynamicResource WikiExample3}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabLab}"
+                     Style="{StaticResource WikiTabItemStyle}"
+                     DataContext="{Binding Lab}">
+                <Grid Margin="18,16,18,18">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource WikiLabTitle}"
+                                       Style="{StaticResource WikiHeadingStyle}" />
+                            <TextBlock Text="{DynamicResource WikiLabLead}"
+                                       Style="{StaticResource WikiLeadStyle}" />
+                        </StackPanel>
+                        <Border Grid.Column="1"
+                                Style="{StaticResource WikiPillStyle}"
+                                Margin="16,0,0,0"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8"
+                                         Height="8"
+                                         Fill="{StaticResource ColonialBrush}"
+                                         Margin="0,0,7,0" />
+                                <TextBlock Text="{DynamicResource WikiLabLive}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="315" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="370" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ScrollViewer Grid.Column="0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <Border Style="{StaticResource CardStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabTarget}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <TextBlock Text="{DynamicResource WikiLabTargetTank}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   FontSize="11"
+                                                   Margin="0,11,0,5" />
+                                        <ComboBox ItemsSource="{Binding TargetTanks}"
+                                                  SelectedItem="{Binding SelectedTargetTank}"
+                                                  ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                                        <TextBlock Text="{Binding TargetSummary}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   LineHeight="18"
+                                                   Margin="0,7,0,0" />
+
+                                        <TextBlock Foreground="{StaticResource TextBrush}"
+                                                   Margin="0,14,0,5">
+                                            <Run Text="{DynamicResource WikiLabArmourRemaining}" />
+                                            <Run Text="  " />
+                                            <Run Text="{Binding ArmourPercentDisplay,
+                                                Mode=OneWay}"
+                                                 Foreground="{StaticResource AccentBrush}"
+                                                 FontWeight="Bold" />
+                                        </TextBlock>
+                                        <Slider Minimum="0"
+                                                Maximum="100"
+                                                Value="{Binding TargetArmourPercent,
+                                                    Mode=TwoWay,
+                                                    UpdateSourceTrigger=PropertyChanged}"
+                                                TickFrequency="5" />
+
+                                        <TextBlock Foreground="{StaticResource TextBrush}"
+                                                   Margin="0,10,0,5">
+                                            <Run Text="{DynamicResource WikiLabArmourHitPointsLabel}" />
+                                            <Run Text="  " />
+                                            <Run Text="{Binding ArmourHitPointsDisplay,
+                                                Mode=OneWay}"
+                                                 Foreground="{StaticResource AccentBrush}"
+                                                 FontWeight="Bold" />
+                                        </TextBlock>
+                                        <Slider Minimum="0"
+                                                Maximum="{Binding TargetArmourMaximum}"
+                                                Value="{Binding TargetArmourHitPoints,
+                                                    Mode=TwoWay,
+                                                    UpdateSourceTrigger=PropertyChanged}"
+                                                TickFrequency="100" />
+
+                                        <TextBlock Foreground="{StaticResource TextBrush}"
+                                                   Margin="0,10,0,5">
+                                            <Run Text="{DynamicResource WikiLabHealthRemaining}" />
+                                            <Run Text="  " />
+                                            <Run Text="{Binding HealthPercentDisplay,
+                                                Mode=OneWay}"
+                                                 Foreground="{StaticResource AccentBrush}"
+                                                 FontWeight="Bold" />
+                                        </TextBlock>
+                                        <Slider Minimum="1"
+                                                Maximum="100"
+                                                Value="{Binding TargetHealthPercent,
+                                                    Mode=TwoWay,
+                                                    UpdateSourceTrigger=PropertyChanged}"
+                                                TickFrequency="5" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabAttackSource}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <ComboBox ItemsSource="{Binding SourceModes}"
+                                                  SelectedItem="{Binding SelectedSourceMode}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  Margin="0,11,0,0" />
+
+                                        <StackPanel Visibility="{Binding IsDirectAmmunitionMode,
+                                            Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource WikiLabAmmunition}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="11"
+                                                       Margin="0,11,0,5" />
+                                            <ComboBox ItemsSource="{Binding Ammunition}"
+                                                      SelectedItem="{Binding SelectedAmmunition}"
+                                                      ItemTemplate="{StaticResource AmmunitionNameItemTemplate}" />
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding IsAttackerTankMode,
+                                            Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource WikiLabAttackerTank}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="11"
+                                                       Margin="0,11,0,5" />
+                                            <ComboBox ItemsSource="{Binding AttackerTanks}"
+                                                      SelectedItem="{Binding SelectedAttackerTank}"
+                                                      ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                                            <TextBlock Text="{DynamicResource WikiLabActiveWeapon}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="11"
+                                                       Margin="0,11,0,5" />
+                                            <ComboBox ItemsSource="{Binding AttackerWeaponOptions}"
+                                                      SelectedItem="{Binding SelectedAttackerWeapon}"
+                                                      ItemTemplate="{StaticResource WeaponAmmunitionItemTemplate}" />
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding IsFieldWeaponMode,
+                                            Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource WikiLabFieldWeapon}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="11"
+                                                       Margin="0,11,0,5" />
+                                            <ComboBox ItemsSource="{Binding FieldWeapons}"
+                                                      SelectedItem="{Binding SelectedFieldWeapon}"
+                                                      ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                                        </StackPanel>
+
+                                        <Grid Margin="0,9,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Image Source="{Binding CurrentDamageTypeIcon}"
+                                                   Width="20"
+                                                   Height="20"
+                                                   Margin="0,0,8,0"
+                                                   VerticalAlignment="Top"
+                                                   SnapsToDevicePixels="True" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding SelectedAttackSummary}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       LineHeight="18"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabDistance}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <TextBlock Text="{Binding DistanceDisplay}"
+                                                   FontSize="20"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,7,0,4" />
+                                        <Slider Minimum="0"
+                                                Maximum="500"
+                                                Value="{Binding DistanceMetres,
+                                                    Mode=TwoWay,
+                                                    UpdateSourceTrigger=PropertyChanged}"
+                                                TickFrequency="5" />
+                                        <TextBlock Text="{DynamicResource WikiLabDistanceHint}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,12,0,0"
+                                        Visibility="{Binding IsAttackerTankMode,
+                                            Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabMountedWeapons}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <ItemsControl ItemsSource="{Binding AttackerWeaponRows}"
+                                                      Margin="0,7,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{StaticResource BorderBrush}"
+                                                            BorderThickness="0,0,0,1"
+                                                            Padding="0,7">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Weapon}"
+                                                                       FontWeight="SemiBold" />
+                                                            <TextBlock Foreground="{StaticResource MutedTextBrush}"
+                                                                       FontSize="11"
+                                                                       TextWrapping="Wrap">
+                                                                <Run Text="{Binding Ammunition,
+                                                                    Mode=OneWay}" />
+                                                                <Run Text="  •  " />
+                                                                <Run Text="{Binding Range,
+                                                                    Mode=OneWay}" />
+                                                            </TextBlock>
+                                                            <TextBlock Foreground="{StaticResource MutedTextBrush}"
+                                                                       FontSize="11">
+                                                                <Run Text="{DynamicResource WikiLabMagazineShort}" />
+                                                                <Run Text=" " />
+                                                                <Run Text="{Binding Magazine,
+                                                                    Mode=OneWay}" />
+                                                                <Run Text="  •  " />
+                                                                <Run Text="{DynamicResource WikiLabCycleShort}" />
+                                                                <Run Text=" " />
+                                                                <Run Text="{Binding FiringCycle,
+                                                                    Mode=OneWay}" />
+                                                                <Run Text="  •  " />
+                                                                <Run Text="{DynamicResource WikiLabReloadShort}" />
+                                                                <Run Text=" " />
+                                                                <Run Text="{Binding Reload,
+                                                                    Mode=OneWay}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Border Grid.Column="2"
+                                Style="{StaticResource CardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource WikiLabAttackDirection}"
+                                               Style="{StaticResource WikiCardTitleStyle}"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding BearingDisplay}"
+                                               FontSize="24"
+                                               FontWeight="SemiBold"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+
+                                <Grid x:Name="AttackDirectionDial"
+                                      Grid.Row="1"
+                                      Width="330"
+                                      Height="330"
+                                      Margin="0,6,0,0"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Background="Transparent"
+                                      Cursor="Hand"
+                                      MouseLeftButtonDown="AttackDialMouseDown"
+                                      MouseMove="AttackDialMouseMove"
+                                      MouseLeftButtonUp="AttackDialMouseUp">
+                                    <Ellipse Margin="27"
+                                             Fill="#101512"
+                                             Stroke="{StaticResource BorderBrush}"
+                                             StrokeThickness="18" />
+                                    <Ellipse Margin="36"
+                                             Stroke="#59635D"
+                                             StrokeThickness="1"
+                                             StrokeDashArray="2,5" />
+
+                                    <Line X1="165" Y1="35" X2="165" Y2="50"
+                                          Stroke="{StaticResource WardenBrush}"
+                                          StrokeThickness="4" />
+                                    <Line X1="280" Y1="165" X2="295" Y2="165"
+                                          Stroke="{StaticResource ColonialBrush}"
+                                          StrokeThickness="4" />
+                                    <Line X1="165" Y1="280" X2="165" Y2="295"
+                                          Stroke="{StaticResource DangerBrush}"
+                                          StrokeThickness="4" />
+                                    <Line X1="35" Y1="165" X2="50" Y2="165"
+                                          Stroke="{StaticResource ColonialBrush}"
+                                          StrokeThickness="4" />
+
+                                    <TextBlock Text="{DynamicResource WikiLabFront}"
+                                               Foreground="{StaticResource WardenBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="11"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Top"
+                                               Margin="0,2,0,0" />
+                                    <TextBlock Text="{DynamicResource WikiLabRear}"
+                                               Foreground="{StaticResource DangerBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="11"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Bottom"
+                                               Margin="0,0,0,2" />
+                                    <TextBlock Text="{DynamicResource WikiLabSide}"
+                                               Foreground="{StaticResource ColonialBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="11"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource WikiLabSide}"
+                                               Foreground="{StaticResource ColonialBrush}"
+                                               FontWeight="SemiBold"
+                                               FontSize="11"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center" />
+
+                                    <Grid Width="290"
+                                          Height="290"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          RenderTransformOrigin="0.5,0.5"
+                                          IsHitTestVisible="False">
+                                        <Grid.RenderTransform>
+                                            <RotateTransform Angle="{Binding AttackBearingDegrees}" />
+                                        </Grid.RenderTransform>
+                                        <Line X1="145" Y1="145"
+                                              X2="145" Y2="18"
+                                              Stroke="{StaticResource AccentBrush}"
+                                              StrokeThickness="2" />
+                                        <Ellipse Width="22"
+                                                 Height="22"
+                                                 Fill="{StaticResource AccentBrush}"
+                                                 Stroke="#15150F"
+                                                 StrokeThickness="3"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Top"
+                                                 Margin="0,4,0,0" />
+                                        <Path Width="12"
+                                              Height="12"
+                                              Fill="#15150F"
+                                              Stretch="Uniform"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Top"
+                                              Margin="0,9,0,0"
+                                              Data="M 0 0 L 12 0 L 6 10 Z" />
+                                    </Grid>
+
+                                    <Grid Width="82"
+                                          Height="130"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          IsHitTestVisible="False">
+                                        <Border Width="13"
+                                                Background="#343C38"
+                                                CornerRadius="5"
+                                                HorizontalAlignment="Left"
+                                                Margin="2,8,0,8" />
+                                        <Border Width="13"
+                                                Background="#343C38"
+                                                CornerRadius="5"
+                                                HorizontalAlignment="Right"
+                                                Margin="0,8,2,8" />
+                                        <Border Width="54"
+                                                Background="#53604F"
+                                                BorderBrush="#84917F"
+                                                BorderThickness="1"
+                                                CornerRadius="11"
+                                                HorizontalAlignment="Center"
+                                                Margin="0,12">
+                                            <Grid>
+                                                <Ellipse Width="35"
+                                                         Height="35"
+                                                         Fill="#677461"
+                                                         Stroke="#A0AA9A"
+                                                         StrokeThickness="1"
+                                                         VerticalAlignment="Center" />
+                                                <Border Width="7"
+                                                        Height="53"
+                                                        Background="#899584"
+                                                        CornerRadius="3"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Top"
+                                                        Margin="0,-30,0,0" />
+                                                <Ellipse Width="10"
+                                                         Height="10"
+                                                         Fill="{StaticResource AccentBrush}"
+                                                         VerticalAlignment="Center"
+                                                         HorizontalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+
+                                <UniformGrid Grid.Row="2" Columns="2" Margin="0,5,0,0">
+                                    <Border Style="{StaticResource WikiPillStyle}"
+                                            Margin="0,0,5,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource WikiLabHitZone}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="10" />
+                                            <TextBlock Text="{Binding HitZoneDisplay}"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource WikiPillStyle}"
+                                            Margin="5,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource WikiLabImpactGeometry}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="10" />
+                                            <TextBlock Text="{Binding ImpactAngleDisplay}"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+
+                                <Border Grid.Row="3"
+                                        Style="{StaticResource WikiNoteStyle}"
+                                        Margin="0,9,0,0">
+                                    <TextBlock Text="{DynamicResource WikiLabAngleApproximation}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               LineHeight="16" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <ScrollViewer Grid.Column="4"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <Border Background="#1E261F"
+                                        BorderBrush="{StaticResource AccentBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="16">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource WikiLabPenetrationChance}"
+                                                       Style="{StaticResource WikiCardTitleStyle}" />
+                                            <TextBlock Text="{Binding ArmourInteractionDisplay}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding FinalPenetrationChanceDisplay}"
+                                                   FontSize="35"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource AccentBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <ProgressBar Grid.ColumnSpan="2"
+                                                     Height="7"
+                                                     Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding FinalPenetrationChancePercent,
+                                                        Mode=OneWay}"
+                                                     Margin="0,55,0,0"
+                                                     Foreground="{StaticResource AccentBrush}"
+                                                     Background="#101512" />
+                                    </Grid>
+                                </Border>
+
+                                <UniformGrid Columns="3" Margin="0,10,0,0">
+                                    <Border Style="{StaticResource CardStyle}"
+                                            Margin="0,0,5,0"
+                                            Padding="11">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource WikiLabArmourBase}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding ArmourBasedChanceDisplay}"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource CardStyle}"
+                                            Margin="5,0"
+                                            Padding="11">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource WikiLabRangeBonus}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding RangeBonusDisplay}"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource CardStyle}"
+                                            Margin="5,0,0,0"
+                                            Padding="11">
+                                        <StackPanel>
+                                            <TextBlock Text="{DynamicResource WikiLabAngleBonus}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding AngleBonusDisplay}"
+                                                       FontSize="18"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabDamage}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <Grid Margin="0,9,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiLabRawDamage}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding RawDamageDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{DynamicResource WikiLabResistancePasses}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding ResistanceDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="{DynamicResource WikiLabHealthDamage}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding DamageAfterResistanceDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource ColonialBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabShotsRequired}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <Grid Margin="0,9,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="{DynamicResource WikiLabDisable}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock FontSize="20"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0">
+                                                    <Run Text="{Binding DisablePenetrationsDisplay,
+                                                        Mode=OneWay}" />
+                                                    <Run Text=" / " Foreground="{StaticResource MutedTextBrush}" />
+                                                    <Run Text="{Binding DisableExpectedShotsDisplay,
+                                                        Mode=OneWay}"
+                                                         Foreground="{StaticResource AccentBrush}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{DynamicResource WikiLabDestroy}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock FontSize="20"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0">
+                                                    <Run Text="{Binding DestroyPenetrationsDisplay,
+                                                        Mode=OneWay}" />
+                                                    <Run Text=" / " Foreground="{StaticResource MutedTextBrush}" />
+                                                    <Run Text="{Binding DestroyExpectedShotsDisplay,
+                                                        Mode=OneWay}"
+                                                         Foreground="{StaticResource DangerBrush}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="{DynamicResource WikiLabShotsLegend}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,7,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabRateAndTime}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <UniformGrid Columns="3"
+                                                     Margin="0,9,0,0">
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="{DynamicResource WikiLabSustainedRate}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding SustainedRateDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="{DynamicResource WikiLabRawDpm}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding RawDamagePerMinuteDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiLabExpectedDpm}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding ExpectedDamagePerMinuteDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource ColonialBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </UniformGrid>
+
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="{DynamicResource WikiLabTimeToDisable}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding ExpectedTimeToDisableDisplay}"
+                                                           FontSize="20"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource AccentBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{DynamicResource WikiLabTimeToDestroy}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding ExpectedTimeToDestroyDisplay}"
+                                                           FontSize="20"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource DangerBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <TextBlock Text="{DynamicResource WikiLabTimingNote}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabArmourEvolution}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <Grid Margin="0,9,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiLabWearPerHit}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding ArmourWearDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding ArmourAfterHitDisplay}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{DynamicResource WikiLabNextPenetration}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding NextPenetrationChanceDisplay}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource AccentBrush}"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabCriticals}"
+                                                   Style="{StaticResource WikiCardTitleStyle}" />
+                                        <UniformGrid Columns="3" Margin="0,9,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiTracksTitle}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding TrackCriticalChanceDisplay}"
+                                                           FontSize="17"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiFuelTitle}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding FuelCriticalChanceDisplay}"
+                                                           FontSize="17"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiTurretTitle}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{Binding TurretCriticalChanceDisplay}"
+                                                           FontSize="17"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </UniformGrid>
+                                        <TextBlock Text="{Binding CriticalChanceNote}"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,7,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabAmmunition}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <Grid Margin="22,20,22,22">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource WikiAmmunitionTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiAmmunitionLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+                    </StackPanel>
+                    <Border Grid.Row="1" Style="{StaticResource WikiNoteStyle}" Margin="0,14,0,14">
+                        <TextBlock Text="{DynamicResource WikiAmmunitionNote}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="19" />
+                    </Border>
+                    <DataGrid Grid.Row="2"
+                              ItemsSource="{Binding Ammunition}"
+                              MouseDoubleClick="AmmunitionGridMouseDoubleClick"
+                              AutoGenerateColumns="False"
+                              FrozenColumnCount="1"
+                              EnableRowVirtualization="True"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnAmmunition}"
+                                                Binding="{Binding Name}"
+                                                Width="190" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnRawDamage}"
+                                                Binding="{Binding RawDamage}"
+                                                Width="95" />
+                            <DataGridTemplateColumn Header="{DynamicResource WikiColumnDamageType}"
+                                                    SortMemberPath="DamageType"
+                                                    Width="175">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="{Binding DamageTypeIcon}"
+                                                   Width="20"
+                                                   Height="20"
+                                                   Margin="0,0,7,0"
+                                                   VerticalAlignment="Center"
+                                                   SnapsToDevicePixels="True" />
+                                            <TextBlock Text="{Binding DamageType}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnPenMultiplier}"
+                                                Binding="{Binding PenetrationMultiplier}"
+                                                Width="105" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnRangeBonus}"
+                                                Binding="{Binding RangeBonus}"
+                                                Width="125" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnAngleBonus}"
+                                                Binding="{Binding AngleBonus}"
+                                                Width="90" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnTankArmour}"
+                                                Binding="{Binding TankArmourInteraction}"
+                                                Width="150" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnArmourWear}"
+                                                Binding="{Binding DegradesArmour}"
+                                                Width="105" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnSubsystems}"
+                                                Binding="{Binding CanDisableSubsystems}"
+                                                Width="100" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnMassAllowed}"
+                                                Binding="{Binding MassOpponentAllowed}"
+                                                Width="130" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabResistance}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <Grid Margin="22,20,22,22">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource WikiResistanceTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiResistanceLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+                    </StackPanel>
+                    <Border Grid.Row="1" Style="{StaticResource WikiNoteStyle}" Margin="0,14,0,14">
+                        <TextBlock Text="{DynamicResource WikiResistanceNote}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="19" />
+                    </Border>
+                    <DataGrid Grid.Row="2"
+                              ItemsSource="{Binding Resistances}"
+                              MouseDoubleClick="ResistanceGridMouseDoubleClick"
+                              AutoGenerateColumns="False"
+                              EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{DynamicResource WikiColumnDamageType}"
+                                                    SortMemberPath="DamageType"
+                                                    Width="220">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="{Binding DamageTypeIcon}"
+                                                   Width="20"
+                                                   Height="20"
+                                                   Margin="0,0,8,0"
+                                                   VerticalAlignment="Center"
+                                                   SnapsToDevicePixels="True" />
+                                            <TextBlock Text="{Binding DamageType}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnDamageReceived}"
+                                                Binding="{Binding DamageReceived}"
+                                                Width="150" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnDamageMitigated}"
+                                                Binding="{Binding DamageMitigated}"
+                                                Width="160" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnPracticalUse}"
+                                                Binding="{Binding PracticalUse}"
+                                                Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabTanks}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <Grid Margin="22,20,22,22">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,14">
+                        <TextBlock Text="{DynamicResource WikiTanksTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiTanksLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+                    </StackPanel>
+                    <DataGrid Grid.Row="1"
+                              ItemsSource="{Binding Tanks}"
+                              MouseDoubleClick="TankGridMouseDoubleClick"
+                              Sorting="TankGridSorting"
+                              AutoGenerateColumns="False"
+                              FrozenColumnCount="1"
+                              EnableRowVirtualization="True"
+                              HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnTank}"
+                                                Binding="{Binding Name}"
+                                                Width="225" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnFaction}"
+                                                Binding="{Binding Faction}"
+                                                Width="95" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnClass}"
+                                                Binding="{Binding Class}"
+                                                Width="155" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnWeaponRange}"
+                                                Binding="{Binding WeaponRange}"
+                                                SortMemberPath="WeaponRange"
+                                                Width="150" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnHealth}"
+                                                Binding="{Binding Health}"
+                                                SortMemberPath="HealthSortValue"
+                                                Width="80" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnArmour}"
+                                                Binding="{Binding Armour}"
+                                                SortMemberPath="ArmourSortValue"
+                                                Width="90" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnBaseMaxPen}"
+                                                Binding="{Binding PenetrationChance}"
+                                                SortMemberPath="PenetrationSortValue"
+                                                Width="145" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnDisableThreshold}"
+                                                Binding="{Binding DisableThreshold}"
+                                                SortMemberPath="DisableThresholdSortValue"
+                                                Width="150" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnWeapons}"
+                                                Binding="{Binding Weapons}"
+                                                Width="520" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabSystems}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="22,20,22,30">
+                        <TextBlock Text="{DynamicResource WikiSystemsTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiSystemsLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+
+                        <UniformGrid Columns="3" Margin="0,18,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTracksTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTracksBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiFuelTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiFuelBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTurretTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTurretBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,7,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiSubsystemChanceTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiSubsystemChanceBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="7,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiDisabledTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiDisabledBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,7,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiRepairTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiRepairBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardStyle}" Margin="7,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource WikiTierTitle}"
+                                               Style="{StaticResource WikiCardTitleStyle}" />
+                                    <TextBlock Text="{DynamicResource WikiTierBody}"
+                                               Style="{StaticResource WikiCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource WikiMagazineTitle}"
+                                           Style="{StaticResource WikiCardTitleStyle}" />
+                                <TextBlock Text="{DynamicResource WikiMagazineBody}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource WikiNoteStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource WikiSimulatorScopeTitle}"
+                                           Style="{StaticResource WikiCardTitleStyle}" />
+                                <TextBlock Text="{DynamicResource WikiSimulatorScopeBody}"
+                                           Style="{StaticResource WikiCardBodyStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabAuthors}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="22,20,22,30">
+                        <TextBlock Text="{DynamicResource WikiAuthorsTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiAuthorsLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+
+                        <Border Style="{StaticResource CardStyle}"
+                                MaxWidth="760"
+                                HorizontalAlignment="Center"
+                                Margin="0,28,0,0"
+                                Padding="24">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="1" />
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center">
+                                    <Border Width="96"
+                                            Height="96"
+                                            Background="#1B2731"
+                                            BorderBrush="{StaticResource WardenBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="48"
+                                            Padding="16">
+                                        <Image Source="/FoxholeCombatSim.Desktop;component/Assets/Factions/LogoWarden64.png"
+                                               Stretch="Uniform"
+                                               SnapsToDevicePixels="True" />
+                                    </Border>
+                                    <TextBlock Text="{DynamicResource WikiAuthorFaction}"
+                                               Foreground="{StaticResource WardenListTextBrush}"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,12,0,0" />
+                                </StackPanel>
+
+                                <Border Grid.Column="1"
+                                        Background="{StaticResource BorderBrush}" />
+
+                                <StackPanel Grid.Column="3">
+                                    <TextBlock Text="{DynamicResource WikiAuthorNameLabel}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               FontSize="11" />
+                                    <TextBlock Text="{DynamicResource WikiAuthorNameValue}"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="25"
+                                               FontWeight="SemiBold"
+                                               Margin="0,4,0,18" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Style="{StaticResource WikiPillStyle}"
+                                                Padding="12,10">
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiAuthorRankLabel}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10" />
+                                                <TextBlock Text="{DynamicResource WikiAuthorRankValue}"
+                                                           Foreground="{StaticResource TextBrush}"
+                                                           FontSize="17"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Grid.Column="2"
+                                                Style="{StaticResource WikiPillStyle}"
+                                                Padding="12,10">
+                                            <StackPanel>
+                                                <TextBlock Text="{DynamicResource WikiAuthorCommunicationLabel}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{DynamicResource WikiAuthorCommunicationValue}"
+                                                           Foreground="{StaticResource ColonialListTextBrush}"
+                                                           FontSize="17"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <Border Style="{StaticResource WikiNoteStyle}"
+                                            Margin="0,14,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{DynamicResource WikiAuthorCommendsLabel}"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{DynamicResource WikiAuthorCommendsValue}"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       FontFamily="Cambria Math"
+                                                       FontSize="34"
+                                                       FontWeight="Bold"
+                                                       Margin="18,-6,2,-6"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{DynamicResource WikiTabSources}"
+                     Style="{StaticResource WikiTabItemStyle}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="22,20,22,30">
+                        <TextBlock Text="{DynamicResource WikiSourcesTitle}"
+                                   Style="{StaticResource WikiHeadingStyle}" />
+                        <TextBlock Text="{DynamicResource WikiSourcesLead}"
+                                   Style="{StaticResource WikiLeadStyle}" />
+                        <ItemsControl ItemsSource="{Binding Sources}" Margin="0,18,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardStyle}"
+                                            Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,18,0">
+                                                <TextBlock Text="{Binding Title}"
+                                                           Style="{StaticResource WikiCardTitleStyle}" />
+                                                <TextBlock Text="{Binding Description}"
+                                                           Style="{StaticResource WikiCardBodyStyle}" />
+                                                <TextBlock Text="{Binding Uri}"
+                                                           Foreground="{StaticResource MutedTextBrush}"
+                                                           FontSize="11"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,5,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Content="{DynamicResource WikiOpenSource}"
+                                                    Tag="{Binding Uri}"
+                                                    Click="OpenSource"
+                                                    VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Style="{StaticResource WikiNoteStyle}" Margin="0,6,0,0">
+                            <TextBlock Text="{DynamicResource WikiSourcesLicense}"
+                                       TextWrapping="Wrap"
+                                       LineHeight="19" />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="2"
+                Background="#151B18"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid Margin="18,0">
+                <TextBlock Text="{DynamicResource WikiFooter}"
+                           Foreground="{StaticResource MutedTextBrush}"
+                           FontSize="11"
+                           VerticalAlignment="Center" />
+                <Button Content="{DynamicResource WikiClose}"
+                        Width="105"
+                        Padding="12,6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        IsCancel="True"
+                        Click="CloseWindow" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title description">
+  <title id="title">Foxhole Combat Lab</title>
+  <description id="description">A dark tactical banner for the Foxhole armoured combat research simulator.</description>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1110"/>
+      <stop offset="0.55" stop-color="#14201c"/>
+      <stop offset="1" stop-color="#101719"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b88b5"/>
+      <stop offset="0.5" stop-color="#c7a65a"/>
+      <stop offset="1" stop-color="#648b67"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#e7ece8" stroke-opacity=".045"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="360" rx="18" fill="url(#background)"/>
+  <rect width="1200" height="360" rx="18" fill="url(#grid)"/>
+  <path d="M0 302C205 254 364 329 579 286S955 231 1200 284V360H0Z" fill="#0a0e0d" opacity=".72"/>
+  <path d="M0 312C224 264 391 338 591 296S955 242 1200 293" fill="none" stroke="url(#line)" stroke-width="2" opacity=".55"/>
+
+  <g transform="translate(820 92)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="135" cy="91" r="91" stroke="#5b88b5" stroke-opacity=".24"/>
+    <circle cx="135" cy="91" r="62" stroke="#c7a65a" stroke-opacity=".17"/>
+    <path d="M39 163H231M67 143h132l22 20H48z" stroke="#c7a65a" stroke-width="5"/>
+    <path d="M84 141l14-45h88l17 45M112 95l18-22h47l9 22M151 72V52M151 52h91" stroke="#d8e0da" stroke-width="6"/>
+    <circle cx="89" cy="163" r="17" stroke="#5b88b5" stroke-width="6"/>
+    <circle cx="132" cy="163" r="17" stroke="#d0d7d2" stroke-width="6"/>
+    <circle cx="175" cy="163" r="17" stroke="#648b67" stroke-width="6"/>
+    <path d="M135 0V24M44 91H20M250 91h24" stroke="#c7a65a" stroke-width="3" opacity=".7"/>
+  </g>
+
+  <g transform="translate(74 72)">
+    <text x="0" y="24" fill="#c7a65a" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="4">FOXHOLE // RESEARCH TOOL</text>
+    <text x="0" y="99" fill="#f1f4ef" font-family="Segoe UI, Arial, sans-serif" font-size="58" font-weight="700">COMBAT LAB</text>
+    <rect x="0" y="120" width="560" height="3" rx="1.5" fill="url(#line)" filter="url(#glow)"/>
+    <text x="0" y="165" fill="#a7b1aa" font-family="Segoe UI, Arial, sans-serif" font-size="24">Armour · penetration · weapons · Monte Carlo duels</text>
+    <g transform="translate(0 205)" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">
+      <rect width="132" height="38" rx="19" fill="#1b2731" stroke="#5b88b5"/>
+      <text x="66" y="25" text-anchor="middle" fill="#79b6ec">37 TANKS</text>
+      <rect x="146" width="166" height="38" rx="19" fill="#25241b" stroke="#c7a65a"/>
+      <text x="229" y="25" text-anchor="middle" fill="#dcc27f">LIVE LAB</text>
+      <rect x="326" width="190" height="38" rx="19" fill="#19251d" stroke="#648b67"/>
+      <text x="421" y="25" text-anchor="middle" fill="#86c58d">3 LANGUAGES</text>
+    </g>
+  </g>
+</svg>

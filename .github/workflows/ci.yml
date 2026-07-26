@@ -1,0 +1,35 @@
+name: build-and-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore .\FoxholeCombatLab.sln
+
+      - name: Build
+        run: dotnet build .\FoxholeCombatLab.sln -c Release --no-restore
+
+      - name: Core simulation checks
+        run: dotnet run --project .\tests\FoxholeCombatSim.Tests -c Release --no-build
+
+      - name: Desktop and localization checks
+        run: dotnet run --project .\tests\FoxholeCombatSim.Desktop.Tests -c Release --no-build
