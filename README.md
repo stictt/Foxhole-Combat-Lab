@@ -9,6 +9,8 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/stictt/Foxhole-Combat-Lab/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/stictt/Foxhole-Combat-Lab"></a>
+  <a href="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml"><img alt="Build status" src="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml/badge.svg"></a>
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet">
   <img alt="Windows WPF" src="https://img.shields.io/badge/UI-Windows%20WPF-0078D4?logo=windows">
   <img alt="Foxhole data 1.65" src="https://img.shields.io/badge/game%20data-1.65-C7A65A">
@@ -140,6 +142,23 @@ The laboratory is a live, single-shot analysis surface:
 The built-in Wiki window also exposes damage-type icons, sortable numeric tank
 data, canonical source links, and the complete local catalogue.
 
+## Download a ready-to-run build
+
+Download the newest version from
+[GitHub Releases](https://github.com/stictt/Foxhole-Combat-Lab/releases/latest):
+
+- `win-x64` — recommended for nearly all Intel and AMD Windows computers;
+- `win-arm64` — for Windows on ARM devices.
+
+The ZIP packages are self-contained: extract the selected archive and run
+`FoxholeCombatLab.exe`; a separate .NET installation is not required.
+`SHA256SUMS.txt` contains checksums for verifying the downloads.
+
+> [!NOTE]
+> The project is not code-signed yet, so Windows SmartScreen may show an
+> “unknown publisher” warning. Download builds only from this repository and
+> verify the SHA-256 checksum when authenticity matters.
+
 ## Getting started
 
 ### Requirements
@@ -234,4 +253,3 @@ Original source code and project documentation are available under the
 [MIT License](LICENSE). Foxhole names, data, and Wiki-derived assets retain
 their respective ownership and licensing terms. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-

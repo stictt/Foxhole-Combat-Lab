@@ -8,6 +8,13 @@
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/stictt/Foxhole-Combat-Lab/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/stictt/Foxhole-Combat-Lab"></a>
+  <a href="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml"><img alt="Статус сборки" src="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet">
+  <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/code%20license-MIT-blue"></a>
+</p>
+
 # Foxhole Combat Lab
 
 **Foxhole Combat Lab** — открытый исследовательский симулятор танкового боя
@@ -113,6 +120,24 @@ Tremola и похожие источники.
 - рассчитывать DPM, выстрелы и время до обездвиживания или уничтожения;
 - смотреть шансы критов гусениц, топливного бака и башни/орудия.
 
+## Скачать готовую сборку
+
+Последняя версия доступна в разделе
+[GitHub Releases](https://github.com/stictt/Foxhole-Combat-Lab/releases/latest):
+
+- `win-x64` — рекомендуемая сборка почти для всех компьютеров Windows с
+  процессорами Intel или AMD;
+- `win-arm64` — для устройств Windows on ARM.
+
+Архивы полностью автономны: распакуйте подходящий ZIP и запустите
+`FoxholeCombatLab.exe`. Отдельно устанавливать .NET не требуется. Контрольные
+суммы находятся в `SHA256SUMS.txt`.
+
+> [!NOTE]
+> Приложение пока не подписано цифровой подписью, поэтому Windows SmartScreen
+> может показать предупреждение о неизвестном издателе. Загружайте сборки только
+> из этого репозитория и при необходимости проверяйте SHA-256.
+
 ## Сборка и запуск
 
 Требуются Windows 10/11 и
@@ -171,4 +196,3 @@ dotnet run --project .\tests\FoxholeCombatSim.Desktop.Tests -c Release
 [лицензии MIT](LICENSE). Названия Foxhole, игровые данные и материалы Wiki
 сохраняют права их владельцев. Подробнее:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-

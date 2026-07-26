@@ -8,6 +8,13 @@
   <a href="README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/stictt/Foxhole-Combat-Lab/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/stictt/Foxhole-Combat-Lab"></a>
+  <a href="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml"><img alt="构建状态" src="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet">
+  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/code%20license-MIT-blue"></a>
+</p>
+
 # Foxhole Combat Lab
 
 **Foxhole Combat Lab** 是一个面向
@@ -106,6 +113,21 @@ Tank Armour。下一发炮弹将使用新的装甲状态，因此穿透率可能
 - 计算 DPM、预计射击数、致残时间和摧毁时间；
 - 查看履带、油箱和炮塔/火炮的暴击率。
 
+## 下载可直接运行的版本
+
+请从 [GitHub Releases](https://github.com/stictt/Foxhole-Combat-Lab/releases/latest)
+下载最新版本：
+
+- `win-x64` — 推荐用于绝大多数 Intel 或 AMD Windows 电脑；
+- `win-arm64` — 用于 Windows on ARM 设备。
+
+ZIP 包已包含 .NET 运行时。解压所选文件后运行 `FoxholeCombatLab.exe`，
+无需另行安装 .NET。可使用 `SHA256SUMS.txt` 校验下载文件。
+
+> [!NOTE]
+> 当前程序尚未进行代码签名，因此 Windows SmartScreen 可能显示“未知发布者”
+> 警告。请仅从本仓库下载，并在需要时核对 SHA-256。
+
 ## 构建与运行
 
 需要 Windows 10/11 和
@@ -148,4 +170,3 @@ dotnet run --project .\tests\FoxholeCombatSim.Desktop.Tests -c Release
 原创源代码和项目文档采用 [MIT License](LICENSE)。Foxhole 名称、游戏数据和
 Wiki 衍生资源仍遵循其各自的所有权和许可条款。详情见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-

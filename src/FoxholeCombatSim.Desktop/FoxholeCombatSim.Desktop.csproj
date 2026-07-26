@@ -6,6 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>FoxholeCombatLab</AssemblyName>
+    <Product>Foxhole Combat Lab</Product>
+    <Description>Armoured combat research simulator for Foxhole.</Description>
+    <Authors>Полевой Врач</Authors>
+    <VersionPrefix>0.1.0</VersionPrefix>
   </PropertyGroup>
 
   <ItemGroup>

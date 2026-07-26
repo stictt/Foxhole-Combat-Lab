@@ -1,0 +1,169 @@
+name: publish-release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore .\FoxholeCombatLab.sln
+
+      - name: Build
+        run: dotnet build .\FoxholeCombatLab.sln -c Release --no-restore
+
+      - name: Core simulation checks
+        run: dotnet run --project .\tests\FoxholeCombatSim.Tests -c Release --no-build
+
+      - name: Desktop and localization checks
+        run: dotnet run --project .\tests\FoxholeCombatSim.Desktop.Tests -c Release --no-build
+
+  publish:
+    name: Package ${{ matrix.runtime }}
+    needs: validate
+    runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - win-x64
+          - win-arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish self-contained application
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag -replace '^v', ''
+          $runtime = "${{ matrix.runtime }}"
+          $publishDirectory = Join-Path $PWD "artifacts\publish\$runtime"
+
+          dotnet publish `
+            .\src\FoxholeCombatSim.Desktop\FoxholeCombatSim.Desktop.csproj `
+            -c Release `
+            -r $runtime `
+            --self-contained true `
+            -p:PublishProfile=ReleasePortable `
+            -p:Version=$version `
+            -o $publishDirectory
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Create release archive
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $runtime = "${{ matrix.runtime }}"
+          $publishDirectory = Join-Path $PWD "artifacts\publish\$runtime"
+          $packageName = "FoxholeCombatLab-$tag-$runtime"
+          $packageDirectory = Join-Path $PWD "artifacts\staging\$packageName"
+          $archiveDirectory = Join-Path $PWD "artifacts\packages"
+
+          New-Item -ItemType Directory -Force -Path $packageDirectory, $archiveDirectory | Out-Null
+          Copy-Item `
+            -LiteralPath (Join-Path $publishDirectory "FoxholeCombatLab.exe") `
+            -Destination $packageDirectory
+          Copy-Item -Path .\README.md, .\README.ru.md, .\README.zh-CN.md -Destination $packageDirectory
+          Copy-Item -Path .\LICENSE, .\THIRD_PARTY_NOTICES.md -Destination $packageDirectory
+
+          Compress-Archive `
+            -Path $packageDirectory `
+            -DestinationPath (Join-Path $archiveDirectory "$packageName.zip") `
+            -CompressionLevel Optimal
+
+      - name: Upload packaged build
+        uses: actions/upload-artifact@v4
+        with:
+          name: FoxholeCombatLab-${{ github.ref_name }}-${{ matrix.runtime }}
+          path: artifacts/packages/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: publish
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packaged builds
+        uses: actions/download-artifact@v5
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create SHA-256 checksums
+        shell: pwsh
+        run: |
+          $checksumLines = Get-ChildItem .\release-assets -Filter *.zip |
+            Sort-Object Name |
+            ForEach-Object {
+              $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName
+              "$($hash.Hash.ToLowerInvariant())  $($_.Name)"
+            }
+
+          $checksumLines | Set-Content -Encoding ascii .\release-assets\SHA256SUMS.txt
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = Get-ChildItem .\release-assets -File | ForEach-Object FullName
+          $notes = @"
+          Ready-to-run, self-contained Windows builds. Extract the archive for your processor architecture and launch FoxholeCombatLab.exe. A separate .NET installation is not required.
+          "@
+
+          gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "${{ github.ref_name }}" @assets `
+              --repo "${{ github.repository }}" `
+              --clobber
+
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+
+            gh release edit "${{ github.ref_name }}" `
+              --repo "${{ github.repository }}" `
+              --verify-tag `
+              --latest `
+              --title "Foxhole Combat Lab ${{ github.ref_name }}"
+          }
+          else {
+            gh release create "${{ github.ref_name }}" @assets `
+              --repo "${{ github.repository }}" `
+              --verify-tag `
+              --latest `
+              --title "Foxhole Combat Lab ${{ github.ref_name }}" `
+              --notes $notes `
+              --generate-notes
+          }
