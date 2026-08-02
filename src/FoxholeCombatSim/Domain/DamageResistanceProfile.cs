@@ -3,6 +3,18 @@ using System.Collections.ObjectModel;
 namespace FoxholeCombatSim.Domain;
 
 /// <summary>
+/// The vehicle damage-resistance family used after a hit has connected.
+/// This is independent from Tank Armour, which controls penetration chance
+/// and may wear down over time.
+/// </summary>
+public enum VehicleResistanceType
+{
+    Unarmoured,
+    LightArmour,
+    HeavyArmour
+}
+
+/// <summary>
 /// Defines how much damage a target receives from every resistible damage type.
 /// A multiplier of 0.15 means that 15% of raw damage is received (85% resisted).
 /// </summary>
@@ -11,12 +23,14 @@ public sealed class DamageResistanceProfile
     private readonly IReadOnlyDictionary<DamageType, double> _damageTakenMultipliers;
 
     public DamageResistanceProfile(
+        VehicleResistanceType type,
         string name,
         IReadOnlyDictionary<DamageType, double> damageTakenMultipliers)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(damageTakenMultipliers);
 
+        Type = type;
         Name = name;
 
         var copy = new Dictionary<DamageType, double>();
@@ -50,6 +64,8 @@ public sealed class DamageResistanceProfile
         _damageTakenMultipliers =
             new ReadOnlyDictionary<DamageType, double>(copy);
     }
+
+    public VehicleResistanceType Type { get; }
 
     public string Name { get; }
 

@@ -71,10 +71,10 @@ public static class WardenComparisonReportRunner
                 {
                     Name = variant.Name,
                     FirstTank = warden.Tank,
-                    FirstWeaponName = warden.Weapon.Name,
+                    FirstWeaponName = warden.Weapon!.Name,
                     FirstAmmunition = warden.Ammunition,
                     SecondTank = colonial.Tank,
-                    SecondWeaponName = colonial.Weapon.Name,
+                    SecondWeaponName = colonial.Weapon!.Name,
                     SecondAmmunition = colonial.Ammunition,
                     CombatDistanceMetres = distanceMetres,
                     FirstInitialHealthPercent = 100,

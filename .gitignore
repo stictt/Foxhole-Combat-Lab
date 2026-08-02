@@ -15,6 +15,7 @@ TestResults/
 # Local application state
 desktop-settings.json
 *.local.json
+.wrangler/
 
 # OS and editor files
 .DS_Store

@@ -614,6 +614,8 @@ public static partial class TankCatalog
         MobilityProfile mobility,
         RepairProfile repair,
         IReadOnlyList<WeaponProfile> weapons,
+        VehicleResistanceType resistanceType =
+            VehicleResistanceType.HeavyArmour,
         VehicleCatalogTag catalogTags = VehicleCatalogTag.MainBattleTank)
     {
         var tank = new TankProfile(
@@ -631,7 +633,7 @@ public static partial class TankCatalog
                 BasePenetrationChancePercent: minimumPenetrationPercent,
                 MaximumPenetrationChancePercent: maximumPenetrationPercent),
             DisableThresholdPercent: 0.30,
-            Resistances: ResistanceCatalog.HeavyArmour,
+            Resistances: ResistanceCatalog.Get(resistanceType),
             SubsystemDisableChances: new Dictionary<VehicleSubsystem, double>
             {
                 [VehicleSubsystem.Tracks] = tracksDisableChance,

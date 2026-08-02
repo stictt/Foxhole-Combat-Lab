@@ -16,8 +16,8 @@ var tests = new (string Name, Action Run)[]
     ("45% stripped, 30mm, direct side", TestWikiDirectSideExample),
     ("80% stripped, capped vehicle chance", TestWikiMaximumChanceExample),
     ("ARC/RPG ignores range and angle", TestArcRpgException),
-    ("Heavy Armour contains every damage type", TestHeavyArmourCompleteness),
-    ("Heavy Armour multipliers match wiki", TestHeavyArmourValues),
+    ("Every vehicle resistance profile contains every damage type", TestResistanceProfileCompleteness),
+    ("Vehicle resistance multipliers match wiki", TestResistanceProfileValues),
     ("Damage calculator uses ammunition damage type", TestResistanceApplication),
     ("Thornfall profile contains current combat data", TestThornfallProfile),
     ("Weapon supports multiple ammunition types", TestMultipleAmmunition),
@@ -34,12 +34,22 @@ var tests = new (string Name, Action Run)[]
     ("Weapons respect their minimum firing range", TestMinimumFiringRange),
     ("Batch simulation aggregates every duel", TestBatchAggregation),
     ("Batch simulation is reproducible by seed", TestBatchReproducibility),
+    ("Large simulation ticks preserve deterministic batch results", TestLargeTickBatchEquivalence),
     ("Tank catalog contains every current wiki Tanks vehicle", TestTankCatalogCompleteness),
     ("Catalog tags separate main, battle, and super tanks", TestMainBattleTankCatalogTag),
     ("Catalog ammunition contains current anti-tank calibres", TestAmmunitionCatalog),
     ("Field weapon catalog contains all current push guns", TestFieldWeaponCatalog),
+    ("Combat targets keep resistance separate from optional Tank Armour", TestCombatTargetProtectionModel),
+    ("Armoured fighting vehicle catalog contains every current wiki vehicle", TestArmouredFightingVehicleCatalog),
+    ("Tripod mounts stay empty and detachable in base vehicle profiles", TestArmouredVehicleWeaponInstallations),
+    ("Armoured fighting vehicles run through the batch simulator", TestArmouredFightingVehicleSimulation),
+    ("AFV simulation allows machine guns and light weapons", TestArmouredFightingVehicleAllWeapons),
+    ("AFV dedicated ammunition feeds reloads in a full duel", TestArmouredFightingVehicleDedicatedAmmunition),
+    ("Short-range AFV closes from the selected encounter distance", TestShortRangeArmouredFightingVehicleEngagement),
     ("Field weapon DPM and time model includes reload and armour wear", TestFieldWeaponEffectiveness),
     ("One-percent small-arms resistance resolves to one damage", TestSmallArmsMinimumDamage),
+    ("Small arms distinguish Light Armour from Heavy Armour", TestSmallArmsResistanceClasses),
+    ("Small arms damage health without wearing Tank Armour", TestSmallArmsDoNotWearTankArmour),
     ("Weapon velocity modifiers change damage", TestWeaponDamageMultiplier),
     ("Same-faction duel is rejected", TestSameFactionDuelRejected),
     ("Thornfall report covers every Colonial and armour variant", TestThornfallReport),
@@ -124,28 +134,57 @@ void TestArcRpgException()
     AssertApproximately(0, result.AngleBonusPercent);
 }
 
-void TestHeavyArmourCompleteness()
+void TestResistanceProfileCompleteness()
 {
     var expectedTypes = Enum.GetValues<DamageType>();
-    var actualTypes = ResistanceCatalog.HeavyArmour.DamageTakenMultipliers.Keys;
+    var expectedProfiles = Enum.GetValues<VehicleResistanceType>();
 
-    AssertEqual(expectedTypes.Length, actualTypes.Count());
-    foreach (var damageType in expectedTypes)
+    AssertEqual(expectedProfiles.Length, ResistanceCatalog.All.Count);
+    foreach (var resistanceType in expectedProfiles)
     {
-        AssertTrue(actualTypes.Contains(damageType), $"Missing resistance for {damageType}.");
+        var profile = ResistanceCatalog.Get(resistanceType);
+        AssertEqual(resistanceType, profile.Type);
+        AssertTrue(
+            ResistanceCatalog.All.Contains(profile),
+            $"Catalog is missing {resistanceType}.");
+        AssertEqual(
+            expectedTypes.Length,
+            profile.DamageTakenMultipliers.Count);
+
+        foreach (var damageType in expectedTypes)
+        {
+            AssertTrue(
+                profile.DamageTakenMultipliers.ContainsKey(damageType),
+                $"{profile.Name} is missing {damageType}.");
+        }
     }
 }
 
-void TestHeavyArmourValues()
+void TestResistanceProfileValues()
 {
-    var profile = ResistanceCatalog.HeavyArmour;
+    var unarmoured = ResistanceCatalog.Unarmoured;
+    AssertApproximately(0.50, unarmoured.GetDamageTakenMultiplier(DamageType.AntiTankKinetic));
+    AssertApproximately(0.70, unarmoured.GetDamageTakenMultiplier(DamageType.Explosive));
+    AssertApproximately(1.00, unarmoured.GetDamageTakenMultiplier(DamageType.Fire));
+    AssertApproximately(0.60, unarmoured.GetDamageTakenMultiplier(DamageType.HeavyKinetic));
+    AssertApproximately(0.60, unarmoured.GetDamageTakenMultiplier(DamageType.LightKinetic));
+    AssertApproximately(0.15, unarmoured.GetDamageTakenMultiplier(DamageType.Shrapnel));
 
-    AssertApproximately(1.00, profile.GetDamageTakenMultiplier(DamageType.ArmourPiercing));
-    AssertApproximately(0.15, profile.GetDamageTakenMultiplier(DamageType.AntiTankKinetic));
-    AssertApproximately(0.85, profile.GetDamageTakenMultiplier(DamageType.Explosive));
-    AssertApproximately(0.30, profile.GetDamageTakenMultiplier(DamageType.HighExplosive));
-    AssertApproximately(0.01, profile.GetDamageTakenMultiplier(DamageType.LightKinetic));
-    AssertApproximately(0.00, profile.GetDamageTakenMultiplier(DamageType.Incendiary));
+    var light = ResistanceCatalog.LightArmour;
+    AssertApproximately(0.65, light.GetDamageTakenMultiplier(DamageType.AntiTankKinetic));
+    AssertApproximately(0.85, light.GetDamageTakenMultiplier(DamageType.Explosive));
+    AssertApproximately(0.20, light.GetDamageTakenMultiplier(DamageType.Fire));
+    AssertApproximately(0.15, light.GetDamageTakenMultiplier(DamageType.HeavyKinetic));
+    AssertApproximately(0.01, light.GetDamageTakenMultiplier(DamageType.LightKinetic));
+    AssertApproximately(0.15, light.GetDamageTakenMultiplier(DamageType.Shrapnel));
+
+    var heavy = ResistanceCatalog.HeavyArmour;
+    AssertApproximately(1.00, heavy.GetDamageTakenMultiplier(DamageType.ArmourPiercing));
+    AssertApproximately(0.15, heavy.GetDamageTakenMultiplier(DamageType.AntiTankKinetic));
+    AssertApproximately(0.85, heavy.GetDamageTakenMultiplier(DamageType.Explosive));
+    AssertApproximately(0.30, heavy.GetDamageTakenMultiplier(DamageType.HighExplosive));
+    AssertApproximately(0.01, heavy.GetDamageTakenMultiplier(DamageType.LightKinetic));
+    AssertApproximately(0.00, heavy.GetDamageTakenMultiplier(DamageType.Incendiary));
 }
 
 void TestResistanceApplication()
@@ -261,6 +300,163 @@ void TestUnarmedFilteredParticipant()
 
     AssertApproximately(2, result.AverageShots);
     AssertEqual(1, result.Timeouts);
+}
+
+void TestArmouredFightingVehicleSimulation()
+{
+    var javelin = ArmouredFightingVehicleCatalog.Colonials.Single(
+        vehicle => vehicle.CommonName.Contains(
+            "Javelin",
+            StringComparison.Ordinal));
+    var silverhandWeapon = TankCatalog.SilverhandMkIV.InstalledWeapons[0];
+    var stage = new SimpleSimulationStage
+    {
+        Name = "Tank versus unarmed tripod carrier",
+        FirstTank = TankCatalog.SilverhandMkIV,
+        FirstWeaponName = silverhandWeapon.Name,
+        FirstAmmunition = silverhandWeapon.CompatibleAmmunition[0],
+        SecondTank = javelin,
+        SecondWeaponName = null,
+        SecondAmmunition = null,
+        UseAllTankWeapons = true,
+        FirstArmouredCombatAmmunitionOnly = false,
+        SecondArmouredCombatAmmunitionOnly = true,
+        CombatDistanceMetres = 30,
+        AngleBonusRangePercent = new DoubleRange(0, 0),
+        GrantLongerRangeOpeningShot = false,
+        Iterations = 20,
+        RandomSeed = 224,
+        TickSeconds = 1,
+        MaximumDuelDurationSeconds = 300
+    };
+
+    var result = BatchSimulationRunner.Run(stage);
+
+    AssertEqual(20, result.FirstWins);
+    AssertEqual(0, result.SecondWins);
+    AssertEqual(0, result.Timeouts);
+    AssertTrue(result.AverageShots > 0);
+    AssertTrue(
+        ReferenceEquals(result.Stage.SecondTank, javelin),
+        "The batch stage must preserve the selected AFV profile.");
+}
+
+void TestArmouredFightingVehicleAllWeapons()
+{
+    var xiphos = ArmouredFightingVehicleCatalog.Colonials.Single(
+        vehicle => vehicle.CommonName.Contains(
+            "Xiphos",
+            StringComparison.Ordinal));
+    var xiphosWeapon = xiphos.InstalledWeapons.Single();
+    var silverhandWeapon = TankCatalog.SilverhandMkIV.InstalledWeapons[0];
+
+    SimpleSimulationStage CreateStage(bool restrictAfvAmmunition) =>
+        new()
+        {
+            Name = "AFV all-weapon mass comparison",
+            FirstTank = xiphos,
+            FirstWeaponName = xiphosWeapon.Name,
+            FirstAmmunition = xiphosWeapon.CompatibleAmmunition[0],
+            SecondTank = TankCatalog.SilverhandMkIV,
+            SecondWeaponName = silverhandWeapon.Name,
+            SecondAmmunition = silverhandWeapon.CompatibleAmmunition[0],
+            UseAllTankWeapons = true,
+            FirstArmouredCombatAmmunitionOnly = restrictAfvAmmunition,
+            CombatDistanceMetres = 30,
+            AngleBonusRangePercent = new DoubleRange(0, 0),
+            GrantLongerRangeOpeningShot = false,
+            Iterations = 1,
+            RandomSeed = 225,
+            TickSeconds = 1,
+            MaximumDuelDurationSeconds = 1
+        };
+
+    var allWeapons = BatchSimulationRunner.Run(CreateStage(false));
+    var tankAmmunitionOnly = BatchSimulationRunner.Run(CreateStage(true));
+
+    AssertApproximately(2, tankAmmunitionOnly.AverageShots);
+    AssertTrue(
+        allWeapons.AverageShots > tankAmmunitionOnly.AverageShots,
+        "The Xiphos machine gun must add shots when the AFV roster allows all weapons.");
+}
+
+void TestArmouredFightingVehicleDedicatedAmmunition()
+{
+    var gravekeeper = ArmouredFightingVehicleCatalog.Wardens.Single(
+        vehicle => vehicle.Name == "O'Brien V.113 Gravekeeper");
+    var doru = ArmouredFightingVehicleCatalog.Colonials.Single(
+        vehicle => vehicle.CommonName.Contains(
+            "Doru",
+            StringComparison.Ordinal));
+    var gravekeeperWeapon = gravekeeper.InstalledWeapons.Single();
+    var doruWeapon = doru.InstalledWeapons.Single();
+    var stage = new SimpleSimulationStage
+    {
+        Name = "Gravekeeper versus Doru",
+        FirstTank = gravekeeper,
+        FirstWeaponName = gravekeeperWeapon.Name,
+        FirstAmmunition = AmmunitionCatalog.ArcRpg,
+        SecondTank = doru,
+        SecondWeaponName = doruWeapon.Name,
+        SecondAmmunition = AmmunitionCatalog.TwelvePointSevenMillimetre,
+        UseAllTankWeapons = true,
+        CombatDistanceMetres = 30,
+        AngleBonusRangePercent = new DoubleRange(0, 5),
+        GrantLongerRangeOpeningShot = true,
+        Iterations = 1_000,
+        RandomSeed = 226,
+        TickSeconds = 1,
+        MaximumDuelDurationSeconds = 300
+    };
+
+    var result = BatchSimulationRunner.Run(stage);
+
+    AssertEqual(4, gravekeeperWeapon.DedicatedAmmoCapacity);
+    AssertEqual(1_000, result.FirstWins);
+    AssertEqual(0, result.SecondWins);
+    AssertEqual(0, result.Timeouts);
+    AssertTrue(
+        result.AverageShots > 5,
+        "The duel must continue after both vehicles spend their initial magazines.");
+}
+
+void TestShortRangeArmouredFightingVehicleEngagement()
+{
+    var knave = ArmouredFightingVehicleCatalog.Wardens.Single(
+        vehicle => vehicle.Name == "O'Brien V.190 Knave");
+    var acheron = ArmouredFightingVehicleCatalog.Colonials.Single(
+        vehicle => vehicle.CommonName.Contains(
+            "Acheron",
+            StringComparison.Ordinal));
+    var knaveWeapon = knave.InstalledWeapons.Single();
+    var stage = new SimpleSimulationStage
+    {
+        Name = "Knave closes from 30 m to grenade-launcher range",
+        FirstTank = knave,
+        FirstWeaponName = knaveWeapon.Name,
+        FirstAmmunition = AmmunitionCatalog.TremolaGrenade,
+        SecondTank = acheron,
+        SecondWeaponName = null,
+        SecondAmmunition = null,
+        UseAllTankWeapons = true,
+        CombatDistanceMetres = 30,
+        AngleBonusRangePercent = new DoubleRange(0, 5),
+        GrantLongerRangeOpeningShot = true,
+        Iterations = 100,
+        RandomSeed = 227,
+        TickSeconds = 1,
+        MaximumDuelDurationSeconds = 300
+    };
+
+    var result = BatchSimulationRunner.Run(stage);
+
+    AssertApproximately(28, knaveWeapon.MaximumRangeMetres);
+    AssertEqual(100, result.FirstWins);
+    AssertEqual(0, result.SecondWins);
+    AssertEqual(0, result.Timeouts);
+    AssertTrue(
+        result.AverageShots >= 7,
+        "Knave must keep firing after its opening grenade at 28 m.");
 }
 
 void TestDeflectedHit()
@@ -588,6 +784,27 @@ void TestBatchReproducibility()
     AssertApproximately(firstRun.AverageShots, secondRun.AverageShots);
 }
 
+void TestLargeTickBatchEquivalence()
+{
+    var oneSecond = CreateBatchStage(iterations: 100, seed: 54_321) with
+    {
+        TickSeconds = 1,
+        MaximumDuelDurationSeconds = 300
+    };
+    var wholeDuel = oneSecond with { TickSeconds = 300 };
+
+    var expected = BatchSimulationRunner.Run(oneSecond);
+    var actual = BatchSimulationRunner.Run(wholeDuel);
+
+    AssertEqual(expected.FirstWins, actual.FirstWins);
+    AssertEqual(expected.SecondWins, actual.SecondWins);
+    AssertEqual(expected.MutualDestructions, actual.MutualDestructions);
+    AssertEqual(expected.Timeouts, actual.Timeouts);
+    AssertApproximately(expected.AverageDurationSeconds, actual.AverageDurationSeconds);
+    AssertApproximately(expected.AverageShots, actual.AverageShots);
+    AssertApproximately(expected.AveragePenetrations, actual.AveragePenetrations);
+}
+
 void TestTankCatalogCompleteness()
 {
     AssertEqual(37, TankCatalog.All.Count);
@@ -696,6 +913,209 @@ void TestTankCatalogCompleteness()
     }
 }
 
+void TestCombatTargetProtectionModel()
+{
+    ICombatTargetProfile tank = TankCatalog.GallagherThornfallMkVI;
+    AssertTrue(tank.HasTankArmour);
+    AssertTrue(tank.TankArmour is not null);
+    AssertApproximately(
+        TankCatalog.GallagherThornfallMkVI.Durability.MaximumHealth,
+        tank.MaximumHealth);
+    AssertEqual(
+        VehicleResistanceType.HeavyArmour,
+        tank.Resistances.Type);
+
+    ICombatTargetProfile fieldWeapon = FieldWeaponCatalog.All.Single(item =>
+        item.Name.Contains("Koronides", StringComparison.Ordinal));
+    AssertTrue(!fieldWeapon.HasTankArmour);
+    AssertTrue(fieldWeapon.TankArmour is null);
+    AssertEqual(
+        VehicleResistanceType.LightArmour,
+        fieldWeapon.Resistances.Type);
+}
+
+void TestArmouredFightingVehicleCatalog()
+{
+    var vehicles = ArmouredFightingVehicleCatalog.All;
+    string[] expectedNames =
+    [
+        "T3 “Xiphos”",
+        "T5 “Percutio”",
+        "T8 “Gemini”",
+        "HH-a “Javelin”",
+        "HH-b “Hoplite”",
+        "HH-d “Peltast”",
+        "AB-11 “Doru”",
+        "AB-8 “Acheron”",
+        "T12 “Actaeon” Tankette",
+        "T13 “Deioneus” Rocket Battery",
+        "T14 “Vesta” Tankette",
+        "T20 “Ixion” Tankette",
+        "O'Brien V.110",
+        "O'Brien V.113 Gravekeeper",
+        "O'Brien V.121 Highlander",
+        "O'Brien V.130 Wild Jack",
+        "O'Brien V.190 Knave",
+        "O'Brien V.101 Freeman",
+        "O'Brien V.200 Squire",
+        "Niska Mk. I Gun Motor Carriage",
+        "Niska Mk. II Blinder",
+        "Niska Mk. III Scar Twin",
+        "Niska-Rycker Mk. IX Skycaller",
+        "Mulloy LPC"
+    ];
+    var expectedProtection = new Dictionary<
+        string,
+        (double Health, double Armour, double MinPen, double MaxPen,
+            VehicleResistanceType Resistance)>
+    {
+        ["T3 “Xiphos”"] = (1250, 2100, 85, 95, VehicleResistanceType.LightArmour),
+        ["T5 “Percutio”"] = (1250, 2100, 85, 95, VehicleResistanceType.LightArmour),
+        ["T8 “Gemini”"] = (1250, 2350, 85, 95, VehicleResistanceType.LightArmour),
+        ["HH-a “Javelin”"] = (1350, 3200, 75, 90, VehicleResistanceType.LightArmour),
+        ["HH-b “Hoplite”"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
+        ["HH-d “Peltast”"] = (1350, 3200, 75, 90, VehicleResistanceType.LightArmour),
+        ["AB-11 “Doru”"] = (2000, 5450, 55, 90, VehicleResistanceType.LightArmour),
+        ["AB-8 “Acheron”"] = (2000, 5450, 55, 90, VehicleResistanceType.LightArmour),
+        ["T12 “Actaeon” Tankette"] = (1150, 7200, 60, 90, VehicleResistanceType.HeavyArmour),
+        ["T13 “Deioneus” Rocket Battery"] = (1350, 7200, 55, 80, VehicleResistanceType.HeavyArmour),
+        ["T14 “Vesta” Tankette"] = (1350, 7200, 55, 80, VehicleResistanceType.HeavyArmour),
+        ["T20 “Ixion” Tankette"] = (1350, 7200, 55, 80, VehicleResistanceType.HeavyArmour),
+        ["O'Brien V.110"] = (1150, 2700, 85, 95, VehicleResistanceType.LightArmour),
+        ["O'Brien V.113 Gravekeeper"] = (1250, 2450, 85, 95, VehicleResistanceType.LightArmour),
+        ["O'Brien V.121 Highlander"] = (1250, 2700, 85, 95, VehicleResistanceType.LightArmour),
+        ["O'Brien V.130 Wild Jack"] = (1250, 2700, 85, 95, VehicleResistanceType.LightArmour),
+        ["O'Brien V.190 Knave"] = (1500, 2100, 75, 95, VehicleResistanceType.LightArmour),
+        ["O'Brien V.101 Freeman"] = (1500, 2100, 75, 95, VehicleResistanceType.LightArmour),
+        ["O'Brien V.200 Squire"] = (1500, 2100, 75, 95, VehicleResistanceType.LightArmour),
+        ["Niska Mk. I Gun Motor Carriage"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
+        ["Niska Mk. II Blinder"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
+        ["Niska Mk. III Scar Twin"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
+        ["Niska-Rycker Mk. IX Skycaller"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
+        ["Mulloy LPC"] = (2000, 5450, 55, 90, VehicleResistanceType.LightArmour)
+    };
+
+    AssertEqual(24, vehicles.Count);
+    AssertExactSequence(
+        expectedNames,
+        vehicles.Select(vehicle => vehicle.Name).ToArray());
+    AssertEqual(12, ArmouredFightingVehicleCatalog.Colonials.Count);
+    AssertEqual(12, ArmouredFightingVehicleCatalog.Wardens.Count);
+    AssertEqual(
+        9,
+        vehicles.Count(vehicle =>
+            vehicle.Class == ArmouredFightingVehicleClass.ArmouredCar));
+    AssertEqual(
+        1,
+        vehicles.Count(vehicle =>
+            vehicle.Class ==
+            ArmouredFightingVehicleClass.ArmouredRocketPlatform));
+    AssertEqual(
+        4,
+        vehicles.Count(vehicle =>
+            vehicle.Class == ArmouredFightingVehicleClass.Tankette));
+    AssertEqual(
+        3,
+        vehicles.Count(vehicle =>
+            vehicle.Class == ArmouredFightingVehicleClass.LandingApc));
+    AssertEqual(
+        7,
+        vehicles.Count(vehicle =>
+            vehicle.Class == ArmouredFightingVehicleClass.HalfTrack));
+    AssertEqual(
+        20,
+        vehicles.Count(vehicle =>
+            vehicle.ResistanceType == VehicleResistanceType.LightArmour));
+    AssertEqual(
+        4,
+        vehicles.Count(vehicle =>
+            vehicle.ResistanceType == VehicleResistanceType.HeavyArmour));
+    AssertTrue(vehicles.All(vehicle =>
+        vehicle.HasTankArmour &&
+        vehicle.Durability.MaximumArmour > 0 &&
+        vehicle.GameVersion == "1.65"));
+    AssertTrue(vehicles.All(vehicle =>
+        !vehicle.Name.Contains("Flying Squid", StringComparison.Ordinal)));
+
+    foreach (var vehicle in vehicles)
+    {
+        var expected = expectedProtection[vehicle.Name];
+        AssertApproximately(expected.Health, vehicle.MaximumHealth);
+        AssertApproximately(expected.Armour, vehicle.Durability.MaximumArmour);
+        AssertApproximately(
+            expected.MinPen,
+            vehicle.Durability.BasePenetrationChancePercent);
+        AssertApproximately(
+            expected.MaxPen,
+            vehicle.Durability.MaximumPenetrationChancePercent);
+        AssertEqual(expected.Resistance, vehicle.ResistanceType);
+    }
+
+    var xiphos = vehicles.Single(vehicle =>
+        vehicle.Name == "T3 “Xiphos”");
+    AssertApproximately(1250, xiphos.Durability.MaximumHealth);
+    AssertApproximately(2100, xiphos.Durability.MaximumArmour);
+    AssertApproximately(
+        85,
+        xiphos.Durability.BasePenetrationChancePercent);
+    AssertApproximately(
+        95,
+        xiphos.Durability.MaximumPenetrationChancePercent);
+    AssertEqual(VehicleResistanceType.LightArmour, xiphos.ResistanceType);
+
+    var actaeon = vehicles.Single(vehicle =>
+        vehicle.Name == "T12 “Actaeon” Tankette");
+    AssertEqual(VehicleResistanceType.HeavyArmour, actaeon.ResistanceType);
+    AssertApproximately(7200, actaeon.Durability.MaximumArmour);
+
+    var mulloy = vehicles.Single(vehicle => vehicle.Name == "Mulloy LPC");
+    AssertApproximately(0.50, mulloy.DisableThresholdPercent);
+    AssertApproximately(
+        0.15,
+        mulloy.SubsystemDisableChances[VehicleSubsystem.Tracks]);
+}
+
+void TestArmouredVehicleWeaponInstallations()
+{
+    var vehicles = ArmouredFightingVehicleCatalog.All;
+    var tripodVehicles = vehicles.Where(vehicle =>
+        vehicle.WeaponInstallations.Any(installation =>
+            installation.InstallationType ==
+            VehicleWeaponInstallationType.DetachableTripodMount)).ToArray();
+
+    AssertEqual(3, tripodVehicles.Length);
+    AssertTrue(tripodVehicles.All(vehicle =>
+        vehicle.InstalledWeapons.Count == 0 &&
+        vehicle.WeaponInstallations.Single().IsEmpty &&
+        vehicle.WeaponInstallations.Single()
+            .CompatibleMountedEquipment.Count == 7));
+
+    var unarmedBaseVehicles = vehicles.Where(vehicle =>
+        vehicle.WeaponInstallations.Count == 0).ToArray();
+    AssertEqual(2, unarmedBaseVehicles.Length);
+    AssertTrue(unarmedBaseVehicles.Any(vehicle =>
+        vehicle.Name == "AB-8 “Acheron”"));
+    AssertTrue(unarmedBaseVehicles.Any(vehicle =>
+        vehicle.Name == "Mulloy LPC"));
+
+    var scarTwin = vehicles.Single(vehicle =>
+        vehicle.Name == "Niska Mk. III Scar Twin");
+    AssertEqual(2, scarTwin.InstalledWeapons.Count);
+
+    var squire = vehicles.Single(vehicle =>
+        vehicle.Name == "O'Brien V.200 Squire");
+    AssertTrue(squire.RequiresDeploymentToFire);
+    AssertEqual(
+        AmmunitionCatalog.ThreeCHighExplosiveRocket,
+        squire.InstalledWeapons.Single().CompatibleAmmunition.Single());
+    AssertApproximately(
+        375,
+        squire.InstalledWeapons.Single().MinimumRangeMetres);
+    AssertApproximately(
+        500,
+        squire.InstalledWeapons.Single().MaximumRangeMetres);
+}
+
 void TestMainBattleTankCatalogTag()
 {
     var mainBattleTanks = TankCatalog.All
@@ -720,7 +1140,7 @@ void TestMainBattleTankCatalogTag()
 
 void TestAmmunitionCatalog()
 {
-    AssertEqual(27, AmmunitionCatalog.All.Count);
+    AssertEqual(28, AmmunitionCatalog.All.Count);
     AssertApproximately(600, AmmunitionCatalog.FortyMillimetre.MinimumRawDamage);
     AssertApproximately(1.5, AmmunitionCatalog.SixtyEightMillimetre.PenetrationMultiplier);
     AssertApproximately(1750, AmmunitionCatalog.SeventyFiveMillimetre.MinimumRawDamage);
@@ -734,6 +1154,12 @@ void TestAmmunitionCatalog()
         AmmunitionCatalog.FourteenPointFiveMillimetre.DisableableSubsystems);
     AssertTrue(!AmmunitionCatalog.TremolaGrenade.RequiresTankArmourPenetration);
     AssertTrue(!AmmunitionCatalog.TremolaGrenade.DegradesTankArmour);
+    AssertApproximately(
+        700,
+        AmmunitionCatalog.ThreeCHighExplosiveRocket.MinimumRawDamage);
+    AssertEqual(
+        DamageType.HighExplosive,
+        AmmunitionCatalog.ThreeCHighExplosiveRocket.DamageType);
 }
 
 void TestFieldWeaponCatalog()
@@ -815,6 +1241,51 @@ void TestSmallArmsMinimumDamage()
         ResistanceCatalog.HeavyArmour);
 
     AssertApproximately(1, damage);
+}
+
+void TestSmallArmsResistanceClasses()
+{
+    var ammunition = AmmunitionCatalog.TwelvePointSevenMillimetre;
+    var rawDamage = ammunition.AverageRawDamage;
+    var unarmouredDamage = DamageCalculator.AfterResistance(
+        rawDamage,
+        ammunition,
+        ResistanceCatalog.Unarmoured);
+    var lightArmourDamage = DamageCalculator.AfterResistance(
+        rawDamage,
+        ammunition,
+        ResistanceCatalog.LightArmour);
+    var heavyArmourDamage = DamageCalculator.AfterResistance(
+        rawDamage,
+        ammunition,
+        ResistanceCatalog.HeavyArmour);
+
+    AssertApproximately(rawDamage * 0.60, unarmouredDamage);
+    AssertApproximately(rawDamage * 0.15, lightArmourDamage);
+    AssertApproximately(1, heavyArmourDamage);
+    AssertTrue(unarmouredDamage > lightArmourDamage);
+    AssertTrue(lightArmourDamage > heavyArmourDamage);
+}
+
+void TestSmallArmsDoNotWearTankArmour()
+{
+    var target = TankCatalog.GallagherThornfallMkVI with
+    {
+        Resistances = ResistanceCatalog.LightArmour
+    };
+    var state = VehicleCombatState.Intact(target.Durability);
+    var ammunition = AmmunitionCatalog.TwelvePointSevenMillimetre;
+    var rawDamage = ammunition.AverageRawDamage;
+    var result = ArmourWearCalculator.ApplyResolvedHit(
+        target,
+        state,
+        ammunition,
+        rawDamage,
+        penetrated: false);
+
+    AssertApproximately(rawDamage * 0.15, result.HealthDamageApplied);
+    AssertApproximately(0, result.ArmourDamageApplied);
+    AssertApproximately(state.Armour, result.StateAfter.Armour);
 }
 
 void TestWeaponDamageMultiplier()

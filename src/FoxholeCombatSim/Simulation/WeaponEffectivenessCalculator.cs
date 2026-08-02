@@ -23,7 +23,7 @@ public static class WeaponEffectivenessCalculator
     private const int MaximumPenetratingHits = 10_000;
 
     public static WeaponEffectivenessResult Calculate(
-        TankProfile target,
+        IArmouredCombatVehicleProfile target,
         VehicleCombatState initialState,
         WeaponProfile weapon,
         AmmoProfile ammunition,
@@ -32,7 +32,15 @@ public static class WeaponEffectivenessCalculator
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(weapon);
         ArgumentNullException.ThrowIfNull(ammunition);
-        target.Validate();
+        switch (target)
+        {
+            case TankProfile tank:
+                tank.Validate();
+                break;
+            case ArmouredFightingVehicleProfile vehicle:
+                vehicle.Validate();
+                break;
+        }
         weapon.Validate();
         ammunition.Validate();
         ValidateState(initialState, target.Durability);
@@ -195,7 +203,7 @@ public static class WeaponEffectivenessCalculator
     }
 
     private static double PenetrationProbability(
-        TankProfile target,
+        IArmouredCombatVehicleProfile target,
         VehicleCombatState state,
         AmmoProfile ammunition,
         ShotContext shot)

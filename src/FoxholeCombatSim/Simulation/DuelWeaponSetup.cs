@@ -12,7 +12,7 @@ public sealed record DuelWeaponSetup(
         AmmoProfile ammunition) =>
         new(weapon, ammunition, WeaponRuntimeState.FullyLoaded(weapon));
 
-    public void Validate(TankProfile tank)
+    public void Validate(IArmouredCombatVehicleProfile tank)
     {
         ArgumentNullException.ThrowIfNull(tank);
         ArgumentNullException.ThrowIfNull(Weapon);
@@ -22,7 +22,7 @@ public sealed record DuelWeaponSetup(
         Ammunition.Validate();
         InitialState.Validate(Weapon);
 
-        if (!tank.Weapons.Contains(Weapon))
+        if (!tank.InstalledWeapons.Contains(Weapon))
         {
             throw new ArgumentException(
                 $"Weapon '{Weapon.Name}' is not mounted on '{tank.Name}'.");

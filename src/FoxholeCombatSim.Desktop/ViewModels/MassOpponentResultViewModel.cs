@@ -5,7 +5,7 @@ namespace FoxholeCombatSim.Desktop.ViewModels;
 
 public sealed record MassOpponentResultViewModel(
     int Rank,
-    TankProfile Opponent,
+    IArmouredCombatVehicleProfile Opponent,
     IReadOnlyList<MassScenarioResultViewModel> Scenarios)
 {
     public double SubjectAverageWinPercent =>
@@ -26,8 +26,15 @@ public sealed record MassOpponentResultViewModel(
     public string OpponentAverageDisplay =>
         $"{OpponentAverageWinPercent:0.00}%";
 
-    public string OpponentClassDisplay => LocalizationService.Get(
-        $"TankClass{Opponent.Class}");
+    public string OpponentClassDisplay => Opponent switch
+    {
+        TankProfile tank =>
+            LocalizationService.Get($"TankClass{tank.Class}"),
+        ArmouredFightingVehicleProfile vehicle =>
+            LocalizationService.Get(
+                $"ArmouredFightingVehicleClass{vehicle.Class}"),
+        _ => Opponent.GetType().Name
+    };
 
     public string OpponentSummary =>
         $"{Opponent.Durability.MaximumHealth:0} HP  ·  " +

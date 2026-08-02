@@ -4,11 +4,11 @@ namespace FoxholeCombatSim.Desktop.Data;
 
 internal static class DamageTypeIconCatalog
 {
-    private const string ResourceRoot =
-        "/FoxholeCombatSim.Desktop;component/Assets/DamageTypes/";
+    private static readonly string ResourceRoot =
+        $"pack://application:,,,/{typeof(DamageTypeIconCatalog).Assembly.GetName().Name};component/Assets/";
 
     public static string GetResourcePath(DamageType damageType) =>
-        ResourceRoot + damageType switch
+        ResourceRoot + "DamageTypes/" + (damageType switch
         {
             DamageType.AntiTankExplosive => "SubtypeATIcon.png",
             DamageType.AntiTankKinetic => "SubtypeAntiTank.png",
@@ -26,5 +26,8 @@ internal static class DamageTypeIconCatalog
                 nameof(damageType),
                 damageType,
                 "No wiki icon is registered for this damage type.")
-        };
+        });
+
+    public static string GetWardenFactionResourcePath() =>
+        ResourceRoot + "Factions/LogoWarden64.png";
 }

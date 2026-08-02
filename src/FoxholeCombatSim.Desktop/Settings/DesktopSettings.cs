@@ -14,7 +14,7 @@ public sealed record DesktopSettings(
     string MassVehicleFilterCode = VehicleFilterCodes.MainBattleTanks,
     string? MassSelectedTankName = null)
 {
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
 
     public static DesktopSettings Defaults { get; } = new(
         SchemaVersion: CurrentSchemaVersion,

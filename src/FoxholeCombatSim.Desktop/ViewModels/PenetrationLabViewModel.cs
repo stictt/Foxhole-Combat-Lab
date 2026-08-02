@@ -17,9 +17,9 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     private const string FieldWeaponMode = "fieldWeapon";
 
     private LocalizedChoiceOption _selectedSourceMode = null!;
-    private TankProfile _selectedTargetTank = null!;
+    private IArmouredCombatVehicleProfile _selectedTargetTank = null!;
     private AmmoProfile _selectedAmmunition = null!;
-    private TankProfile _selectedAttackerTank = null!;
+    private IArmouredCombatVehicleProfile _selectedAttackerTank = null!;
     private LabWeaponOption? _selectedAttackerWeapon;
     private FieldWeaponProfile _selectedFieldWeapon = null!;
     private double _distanceMetres = 30;
@@ -46,6 +46,8 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         _selectedSourceMode = SourceModes[0];
 
         TargetTanks = TankCatalog.All
+            .Cast<IArmouredCombatVehicleProfile>()
+            .Concat(ArmouredFightingVehicleCatalog.All)
             .OrderBy(item => item.Faction)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ToArray();
@@ -53,17 +55,25 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             .OrderByDescending(item => item.IsArmouredCombatAmmunition)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ToArray();
-        AttackerTanks = TargetTanks;
+        AttackerTanks = TankCatalog.All
+            .Cast<IArmouredCombatVehicleProfile>()
+            .Concat(ArmouredFightingVehicleCatalog.All)
+            .Where(item => item.InstalledWeapons.Count > 0)
+            .OrderBy(item => item.Faction)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
+            .ToArray();
         FieldWeapons = FieldWeaponCatalog.All
             .OrderBy(item => item.Faction)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ToArray();
 
         _selectedTargetTank = TargetTanks.Single(
-            item => item.CommonName == "Silverhand");
+            item => item is TankProfile tank &&
+                    tank.CommonName == "Silverhand");
         _selectedAmmunition = AmmunitionCatalog.FortyMillimetre;
-        _selectedAttackerTank = TargetTanks.Single(
-            item => item.CommonName == "Spatha");
+        _selectedAttackerTank = AttackerTanks.Single(
+            item => item is TankProfile tank &&
+                    tank.CommonName == "Spatha");
         _selectedFieldWeapon = FieldWeapons.Single(
             item => item.Name == "Balfour Rampart 68mm");
         _targetArmourHitPoints =
@@ -74,11 +84,11 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<LocalizedChoiceOption> SourceModes { get; }
 
-    public IReadOnlyList<TankProfile> TargetTanks { get; }
+    public IReadOnlyList<IArmouredCombatVehicleProfile> TargetTanks { get; }
 
     public IReadOnlyList<AmmoProfile> Ammunition { get; }
 
-    public IReadOnlyList<TankProfile> AttackerTanks { get; }
+    public IReadOnlyList<IArmouredCombatVehicleProfile> AttackerTanks { get; }
 
     public IReadOnlyList<FieldWeaponProfile> FieldWeapons { get; }
 
@@ -114,7 +124,7 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     public bool IsFieldWeaponMode =>
         SelectedSourceMode.Code == FieldWeaponMode;
 
-    public TankProfile SelectedTargetTank
+    public IArmouredCombatVehicleProfile SelectedTargetTank
     {
         get => _selectedTargetTank;
         set
@@ -154,7 +164,7 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         }
     }
 
-    public TankProfile SelectedAttackerTank
+    public IArmouredCombatVehicleProfile SelectedAttackerTank
     {
         get => _selectedAttackerTank;
         set
@@ -394,7 +404,7 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         AttackerWeaponOptions.Clear();
         AttackerWeaponRows.Clear();
 
-        foreach (var weapon in SelectedAttackerTank.Weapons)
+        foreach (var weapon in SelectedAttackerTank.InstalledWeapons)
         {
             foreach (var ammunition in weapon.CompatibleAmmunition)
             {
@@ -506,7 +516,8 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             Number(target.Durability.MaximumArmour),
             Number(target.Durability.BasePenetrationChancePercent),
             Number(target.Durability.MaximumPenetrationChancePercent),
-            Number(target.DisableThresholdPercent * 100));
+            Number(target.DisableThresholdPercent * 100),
+            LocalizeResistanceType(target.ResistanceType));
         SelectedAttackSummary = CurrentWeapon is null
             ? LocalizationService.Format(
                 "WikiLabAmmunitionSummary",
@@ -764,6 +775,10 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
 
     private static string LocalizeDamageType(DamageType damageType) =>
         LocalizationService.Get($"WikiDamageType{damageType}");
+
+    private static string LocalizeResistanceType(
+        VehicleResistanceType resistanceType) =>
+        LocalizationService.Get($"VehicleResistanceType{resistanceType}");
 
     private static string Number(double value) =>
         value.ToString("0.##", CultureInfo.CurrentCulture);

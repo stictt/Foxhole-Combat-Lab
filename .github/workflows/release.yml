@@ -106,14 +106,47 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  publish-web:
+    name: Package static web application
+    needs: validate
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish Cloudflare Drop package
+        shell: pwsh
+        run: |
+          dotnet workload install wasm-tools --skip-manifest-update
+          .\tools\Publish-Web.ps1 `
+            -Aot `
+            -PackageName "FoxholeCombatLab-${{ github.ref_name }}-web.zip"
+
+      - name: Upload packaged web application
+        uses: actions/upload-artifact@v4
+        with:
+          name: FoxholeCombatLab-${{ github.ref_name }}-web
+          path: artifacts/packages/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     name: Publish GitHub Release
-    needs: publish
+    needs: [publish, publish-web]
     runs-on: windows-latest
     permissions:
       contents: write
 
     steps:
+      - name: Checkout release notes
+        uses: actions/checkout@v4
+
       - name: Download packaged builds
         uses: actions/download-artifact@v5
         with:
@@ -137,14 +170,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $tag = "${{ github.ref_name }}"
           $assets = Get-ChildItem .\release-assets -File | ForEach-Object FullName
-          $notes = @"
-          Ready-to-run, self-contained Windows builds. Extract the archive for your processor architecture and launch FoxholeCombatLab.exe. A separate .NET installation is not required.
+          $releaseNotesPath = Join-Path $PWD ".github\releases\$tag.md"
+          if (Test-Path -LiteralPath $releaseNotesPath) {
+            $notes = Get-Content -LiteralPath $releaseNotesPath -Raw
+          }
+          else {
+            $notes = @"
+          Ready-to-run, self-contained Windows builds and a static web package. Extract the Windows archive for your processor architecture and launch FoxholeCombatLab.exe, or upload the web ZIP directly to Cloudflare Drop. A separate .NET installation is not required.
           "@
+          }
 
-          gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" *> $null
+          gh release view $tag --repo "${{ github.repository }}" *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload "${{ github.ref_name }}" @assets `
+            gh release upload $tag @assets `
               --repo "${{ github.repository }}" `
               --clobber
 
@@ -152,18 +192,19 @@ jobs:
               exit $LASTEXITCODE
             }
 
-            gh release edit "${{ github.ref_name }}" `
+            gh release edit $tag `
               --repo "${{ github.repository }}" `
               --verify-tag `
               --latest `
-              --title "Foxhole Combat Lab ${{ github.ref_name }}"
+              --title "Foxhole Combat Lab $tag" `
+              --notes $notes
           }
           else {
-            gh release create "${{ github.ref_name }}" @assets `
+            gh release create $tag @assets `
               --repo "${{ github.repository }}" `
               --verify-tag `
               --latest `
-              --title "Foxhole Combat Lab ${{ github.ref_name }}" `
+              --title "Foxhole Combat Lab $tag" `
               --notes $notes `
               --generate-notes
           }

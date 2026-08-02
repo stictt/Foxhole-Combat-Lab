@@ -78,7 +78,18 @@ public sealed record TankProfile(
     RepairProfile Repair,
     IReadOnlyList<WeaponProfile> Weapons,
     VehicleCatalogTag CatalogTags = VehicleCatalogTag.MainBattleTank)
+    : IArmouredCombatVehicleProfile
 {
+    public double MaximumHealth => Durability.MaximumHealth;
+
+    public ArmouredVehicleProfile? TankArmour => Durability;
+
+    public bool HasTankArmour => true;
+
+    public VehicleResistanceType ResistanceType => Resistances.Type;
+
+    public IReadOnlyList<WeaponProfile> InstalledWeapons => Weapons;
+
     public void Validate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Name);

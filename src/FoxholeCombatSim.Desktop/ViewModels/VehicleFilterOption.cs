@@ -26,9 +26,17 @@ public sealed class VehicleFilterOption : INotifyPropertyChanged
 
     public string DisplayName => LocalizationService.Get(DisplayNameKey);
 
-    public bool Matches(TankProfile tank) =>
-        RequiredTag == VehicleCatalogTag.None ||
-        tank.CatalogTags.HasFlag(RequiredTag);
+    public bool Matches(IArmouredCombatVehicleProfile vehicle)
+    {
+        if (Code == VehicleFilterCodes.ArmouredFightingVehicles)
+        {
+            return vehicle is ArmouredFightingVehicleProfile;
+        }
+
+        return vehicle is TankProfile tank &&
+               (RequiredTag == VehicleCatalogTag.None ||
+                tank.CatalogTags.HasFlag(RequiredTag));
+    }
 
     public void RefreshLocalization() => OnPropertyChanged(nameof(DisplayName));
 

@@ -171,6 +171,24 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <TextBlock Text="{DynamicResource NoFixedWeapons}"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility"
+                                                Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding WardenWeapons.Count}"
+                                                         Value="0">
+                                                <Setter Property="Visibility"
+                                                        Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
 
                             <Border Height="1"
                                     Background="{StaticResource BorderBrush}"
@@ -201,6 +219,24 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <TextBlock Text="{DynamicResource NoFixedWeapons}"
+                                       Foreground="{StaticResource AccentBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility"
+                                                Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ColonialWeapons.Count}"
+                                                         Value="0">
+                                                <Setter Property="Visibility"
+                                                        Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
 
@@ -231,6 +267,29 @@
                                     TickFrequency="1"
                                     IsSnapToTickEnabled="True"
                                     Value="{Binding DistanceMetres}" />
+                            <Border Background="#2A2518"
+                                    BorderBrush="{StaticResource AccentBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    Padding="8"
+                                    Margin="0,7,0,0"
+                                    Visibility="{Binding HasDuelRangeAdjustment,
+                                        Converter={StaticResource BoolToVisibility}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="!"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               FontWeight="Bold" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding DuelRangeAdjustmentText}"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               FontSize="11"
+                                               TextWrapping="Wrap" />
+                                </Grid>
+                            </Border>
 
                             <TextBlock Margin="0,12,0,5">
                                 <Run Text="{DynamicResource AnglePrefix}" />
@@ -573,14 +632,14 @@
                                            Foreground="{StaticResource MutedTextBrush}"
                                            FontSize="11"
                                            Margin="0,12,0,5" />
-                                <ComboBox ItemsSource="{Binding VehicleFilters}"
+                                <ComboBox ItemsSource="{Binding MassVehicleFilters}"
                                           SelectedItem="{Binding SelectedMassVehicleFilter}"
                                           DisplayMemberPath="DisplayName" />
                                 <TextBlock Text="{Binding MassOpponentCountText}"
                                            Foreground="{StaticResource MutedTextBrush}"
                                            FontSize="11"
                                            Margin="0,6,0,0" />
-                                <TextBlock Text="{DynamicResource MassOpponentAmmoRestriction}"
+                                <TextBlock Text="{Binding MassOpponentAmmunitionText}"
                                            Foreground="{StaticResource AccentBrush}"
                                            FontSize="11"
                                            TextWrapping="Wrap"
@@ -616,6 +675,24 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBlock Text="{DynamicResource NoFixedWeapons}"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility"
+                                                    Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MassWeapons.Count}"
+                                                             Value="0">
+                                                    <Setter Property="Visibility"
+                                                            Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                         </Border>
 
@@ -648,6 +725,29 @@
                                         TickFrequency="1"
                                         IsSnapToTickEnabled="True"
                                         Value="{Binding DistanceMetres}" />
+                                <Border Background="#2A2518"
+                                        BorderBrush="{StaticResource AccentBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        Padding="8"
+                                        Margin="0,7,0,0"
+                                        Visibility="{Binding HasMassRangeAdjustment,
+                                            Converter={StaticResource BoolToVisibility}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="18" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="!"
+                                                   Foreground="{StaticResource AccentBrush}"
+                                                   FontWeight="Bold" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding MassRangeAdjustmentText}"
+                                                   Foreground="{StaticResource AccentBrush}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
 
                                 <TextBlock Margin="0,12,0,5">
                                     <Run Text="{DynamicResource AnglePrefix}" />

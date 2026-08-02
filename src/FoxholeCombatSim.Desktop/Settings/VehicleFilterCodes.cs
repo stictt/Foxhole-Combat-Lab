@@ -8,6 +8,16 @@ public static class VehicleFilterCodes
 
     public const string AllVehicles = "all-vehicles";
 
+    public const string ArmouredFightingVehicles =
+        "armoured-fighting-vehicles";
+
+    public static bool IsTankRosterSupported(string? code) =>
+        code is MainBattleTanks or
+            BattleAndSuperTanks or
+            AllVehicles or
+            ArmouredFightingVehicles;
+
     public static bool IsSupported(string? code) =>
-        code is MainBattleTanks or BattleAndSuperTanks or AllVehicles;
+        IsTankRosterSupported(code) ||
+        code == ArmouredFightingVehicles;
 }

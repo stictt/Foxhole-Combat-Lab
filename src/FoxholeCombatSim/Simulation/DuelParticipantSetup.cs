@@ -4,21 +4,22 @@ namespace FoxholeCombatSim.Simulation;
 
 public sealed record DuelParticipantSetup(
     string Id,
-    TankProfile Tank,
+    IArmouredCombatVehicleProfile Tank,
     IReadOnlyList<DuelWeaponSetup> Weapons,
     double ApproachSpeedMetresPerSecond,
     VehicleCombatState InitialVehicleState)
 {
     public static DuelParticipantSetup Standard(
         string id,
-        TankProfile tank,
+        IArmouredCombatVehicleProfile tank,
         string weaponName,
         AmmoProfile ammunition,
         double approachSpeedMetresPerSecond)
     {
         ArgumentNullException.ThrowIfNull(tank);
 
-        var weapon = tank.Weapons.Single(item => item.Name == weaponName);
+        var weapon = tank.InstalledWeapons.Single(
+            item => item.Name == weaponName);
         return new DuelParticipantSetup(
             id,
             tank,
@@ -29,7 +30,7 @@ public sealed record DuelParticipantSetup(
 
     public static DuelParticipantSetup StandardAllWeapons(
         string id,
-        TankProfile tank,
+        IArmouredCombatVehicleProfile tank,
         double approachSpeedMetresPerSecond)
     {
         ArgumentNullException.ThrowIfNull(tank);
@@ -37,7 +38,7 @@ public sealed record DuelParticipantSetup(
         return new DuelParticipantSetup(
             id,
             tank,
-            tank.Weapons
+            tank.InstalledWeapons
                 .Select(weapon => DuelWeaponSetup.FullyLoaded(
                     weapon,
                     weapon.CompatibleAmmunition[0]))

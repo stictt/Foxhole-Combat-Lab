@@ -32,9 +32,14 @@ public sealed record FieldWeaponProfile(
     int CrewSize,
     bool RequiresDeployment,
     WeaponProfile Weapon)
+    : ICombatTargetProfile
 {
+    public ArmouredVehicleProfile? TankArmour => null;
+
     public double DisabledBelowHealth =>
         MaximumHealth * DisableThresholdPercent;
+
+    public VehicleResistanceType ResistanceType => Resistances.Type;
 
     public void Validate()
     {

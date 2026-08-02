@@ -202,6 +202,18 @@ public static class AmmunitionCatalog
         DegradesTankArmour: false,
         CanDisableSubsystems: false);
 
+    public static AmmoProfile ThreeCHighExplosiveRocket { get; } = new(
+        Name: "3C-High Explosive Rocket",
+        DamageType: DamageType.HighExplosive,
+        MinimumRawDamage: 700,
+        MaximumRawDamage: 700,
+        PenetrationMultiplier: 1,
+        ReceivesRangeBonus: false,
+        ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false,
+        DegradesTankArmour: false,
+        CanDisableSubsystems: true);
+
     public static AmmoProfile FlameAmmo { get; } = new(
         Name: "Flame Ammo",
         DamageType: DamageType.Incendiary,
@@ -351,6 +363,7 @@ public static class AmmunitionCatalog
         OneHundredFiftyMillimetre,
         TwoHundredFiftyMillimetrePurity,
         TwoHundredFiftyMillimetreFury,
+        ThreeCHighExplosiveRocket,
         FourCFireRocket,
         FlameAmmo,
         AbsolAntiAircraftRounds,

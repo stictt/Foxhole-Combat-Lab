@@ -19,9 +19,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private VehicleFilterOption _selectedVehicleFilter = null!;
     private FactionOption _selectedMassFaction = null!;
     private VehicleFilterOption _selectedMassVehicleFilter = null!;
-    private TankProfile? _selectedWarden;
-    private TankProfile? _selectedColonial;
-    private TankProfile? _selectedMassTank;
+    private IArmouredCombatVehicleProfile? _selectedWarden;
+    private IArmouredCombatVehicleProfile? _selectedColonial;
+    private IArmouredCombatVehicleProfile? _selectedMassTank;
     private bool _grantOpeningShot = true;
     private int _selectedIterations = 10_000;
     private double _distanceMetres = 30;
@@ -80,9 +80,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             VehicleFilterCodes.AllVehicles,
             "AllVehicles",
             VehicleCatalogTag.None));
+        VehicleFilters.Add(new VehicleFilterOption(
+            VehicleFilterCodes.ArmouredFightingVehicles,
+            "ArmouredFightingVehicles",
+            VehicleCatalogTag.None));
+        foreach (var filter in VehicleFilters)
+        {
+            MassVehicleFilters.Add(filter);
+        }
         _selectedVehicleFilter = VehicleFilters.First(
             item => item.Code == settings.VehicleFilterCode);
-        _selectedMassVehicleFilter = VehicleFilters.First(
+        _selectedMassVehicleFilter = MassVehicleFilters.First(
             item => item.Code == settings.MassVehicleFilterCode);
         PopulateTankLists();
 
@@ -110,9 +118,9 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         PopulateMassSubjectTanks(settings.MassSelectedTankName);
     }
 
-    public ObservableCollection<TankProfile> WardenTanks { get; } = [];
+    public ObservableCollection<IArmouredCombatVehicleProfile> WardenTanks { get; } = [];
 
-    public ObservableCollection<TankProfile> ColonialTanks { get; } = [];
+    public ObservableCollection<IArmouredCombatVehicleProfile> ColonialTanks { get; } = [];
 
     public IReadOnlyList<int> IterationOptions { get; }
 
@@ -133,11 +141,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     public ObservableCollection<VehicleFilterOption> VehicleFilters { get; } = [];
 
+    public ObservableCollection<VehicleFilterOption> MassVehicleFilters { get; } = [];
+
     public ObservableCollection<LocalizedChoiceOption> ResearchModes { get; } = [];
 
     public ObservableCollection<FactionOption> MassFactions { get; } = [];
 
-    public ObservableCollection<TankProfile> MassSubjectTanks { get; } = [];
+    public ObservableCollection<IArmouredCombatVehicleProfile> MassSubjectTanks { get; } = [];
 
     public ObservableCollection<WeaponSelectionViewModel> MassWeapons { get; } = [];
 
@@ -221,6 +231,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             _selectedMassFaction = value;
             OnPropertyChanged();
             PopulateMassSubjectTanks();
+            NotifyRangeAdjustment();
             ClearMassResults();
             PersistSettings();
         }
@@ -238,13 +249,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
             _selectedMassVehicleFilter = value;
             OnPropertyChanged();
+            PopulateMassSubjectVehicles();
             OnPropertyChanged(nameof(MassOpponentCountText));
+            OnPropertyChanged(nameof(MassOpponentsUseAllWeapons));
+            OnPropertyChanged(nameof(MassOpponentAmmunitionText));
+            NotifyRangeAdjustment();
             ClearMassResults();
             PersistSettings();
         }
     }
 
-    public TankProfile? SelectedMassTank
+    public IArmouredCombatVehicleProfile? SelectedMassTank
     {
         get => _selectedMassTank;
         set
@@ -259,6 +274,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(MassTankSummary));
             OnPropertyChanged(nameof(MassHeaderTitle));
+            NotifyRangeAdjustment();
             ClearMassResults();
             PersistSettings();
         }
@@ -270,7 +286,45 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         "MassOpponentCount",
         GetMassOpponents().Count);
 
-    public TankProfile? SelectedWarden
+    public bool MassOpponentsUseAllWeapons =>
+        SelectedMassVehicleFilter.Code ==
+        VehicleFilterCodes.ArmouredFightingVehicles;
+
+    public string MassOpponentAmmunitionText => LocalizationService.Get(
+        MassOpponentsUseAllWeapons
+            ? "MassOpponentAllWeapons"
+            : "MassOpponentAmmoRestriction");
+
+    public bool HasMassRangeAdjustment =>
+        GetMassRangeAdjustment().AffectedOpponents > 0;
+
+    public string MassRangeAdjustmentText
+    {
+        get
+        {
+            var adjustment = GetMassRangeAdjustment();
+            return adjustment.AffectedOpponents == 0
+                ? string.Empty
+                : adjustment.SubjectMaximumRange is not null &&
+                  adjustment.SubjectMaximumRange <
+                  DistanceMetres - 0.000000001
+                    ? LocalizationService.Format(
+                        "MassSelectedRangeAdjustmentWarning",
+                        adjustment.SubjectMaximumRange,
+                        DistanceMetres,
+                        adjustment.AffectedOpponents,
+                        adjustment.TotalOpponents,
+                        adjustment.MinimumEngagementDistance)
+                    : LocalizationService.Format(
+                        "MassRangeAdjustmentWarning",
+                        adjustment.AffectedOpponents,
+                        adjustment.TotalOpponents,
+                        DistanceMetres,
+                        adjustment.MinimumEngagementDistance);
+        }
+    }
+
+    public IArmouredCombatVehicleProfile? SelectedWarden
     {
         get => _selectedWarden;
         set
@@ -284,11 +338,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             ReplaceWeapons(WardenWeapons, value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(WardenSummary));
+            NotifyRangeAdjustment();
             ClearResults();
         }
     }
 
-    public TankProfile? SelectedColonial
+    public IArmouredCombatVehicleProfile? SelectedColonial
     {
         get => _selectedColonial;
         set
@@ -302,6 +357,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             ReplaceWeapons(ColonialWeapons, value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(ColonialSummary));
+            NotifyRangeAdjustment();
             ClearResults();
         }
     }
@@ -309,6 +365,23 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public string WardenSummary => TankSummary(SelectedWarden);
 
     public string ColonialSummary => TankSummary(SelectedColonial);
+
+    public bool HasDuelRangeAdjustment =>
+        GetDuelEngagementDistance() < DistanceMetres - 0.000000001;
+
+    public string DuelRangeAdjustmentText
+    {
+        get
+        {
+            var engagementDistance = GetDuelEngagementDistance();
+            return engagementDistance >= DistanceMetres - 0.000000001
+                ? string.Empty
+                : LocalizationService.Format(
+                    "DuelRangeAdjustmentWarning",
+                    DistanceMetres,
+                    engagementDistance);
+        }
+    }
 
     public bool GrantOpeningShot
     {
@@ -345,6 +418,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         {
             if (SetField(ref _distanceMetres, value))
             {
+                NotifyRangeAdjustment();
                 ClearResults();
                 ClearMassResults();
                 PersistSettings();
@@ -451,8 +525,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             .Select(item => item.Weapon)
             .ToArray();
 
-        if (selectedWardenWeapons.Length == 0 ||
-            selectedColonialWeapons.Length == 0)
+        if ((selectedWardenWeapons.Length == 0 &&
+             SelectedWarden.InstalledWeapons.Count > 0) ||
+            (selectedColonialWeapons.Length == 0 &&
+             SelectedColonial.InstalledWeapons.Count > 0))
         {
             throw new InvalidOperationException(
                 LocalizationService.Get("ErrorSelectWeapons"));
@@ -491,11 +567,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                     {
                         Name = variant.Name,
                         FirstTank = warden,
-                        FirstWeaponName = warden.Weapons[0].Name,
-                        FirstAmmunition = warden.Weapons[0].CompatibleAmmunition[0],
+                        FirstWeaponName =
+                            warden.InstalledWeapons.FirstOrDefault()?.Name,
+                        FirstAmmunition =
+                            warden.InstalledWeapons.FirstOrDefault()?
+                                .CompatibleAmmunition[0],
                         SecondTank = colonial,
-                        SecondWeaponName = colonial.Weapons[0].Name,
-                        SecondAmmunition = colonial.Weapons[0].CompatibleAmmunition[0],
+                        SecondWeaponName =
+                            colonial.InstalledWeapons.FirstOrDefault()?.Name,
+                        SecondAmmunition =
+                            colonial.InstalledWeapons.FirstOrDefault()?
+                                .CompatibleAmmunition[0],
                         UseAllTankWeapons = true,
                         CombatDistanceMetres = DistanceMetres,
                         FirstInitialHealthPercent = 100,
@@ -558,7 +640,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             .Where(item => item.IsSelected)
             .Select(item => item.Weapon)
             .ToArray();
-        if (selectedWeapons.Length == 0)
+        if (selectedWeapons.Length == 0 &&
+            SelectedMassTank.InstalledWeapons.Count > 0)
         {
             throw new InvalidOperationException(
                 LocalizationService.Get("ErrorSelectMassWeapons"));
@@ -581,6 +664,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
 
         var variants = CreateVariants();
+        var restrictOpponentAmmunition =
+            !MassOpponentsUseAllWeapons;
         var totalBattles =
             opponents.Length *
             variants.Count *
@@ -607,10 +692,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                     opponentIndex =>
                     {
                         var opponent = opponents[opponentIndex];
-                        var warden = subject.Faction == Faction.Warden
+                        IArmouredCombatVehicleProfile warden =
+                            subject.Faction == Faction.Warden
                             ? subject
                             : opponent;
-                        var colonial = subject.Faction == Faction.Colonial
+                        IArmouredCombatVehicleProfile colonial =
+                            subject.Faction == Faction.Colonial
                             ? subject
                             : opponent;
                         var wardenLoadout = TankCombatLoadout.Full(warden);
@@ -627,17 +714,27 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                             {
                                 Name = variant.Name,
                                 FirstTank = warden,
-                                FirstWeaponName = warden.Weapons[0].Name,
+                                FirstWeaponName =
+                                    warden.InstalledWeapons
+                                        .FirstOrDefault()?.Name,
                                 FirstAmmunition =
-                                    warden.Weapons[0].CompatibleAmmunition[0],
+                                    warden.InstalledWeapons
+                                        .FirstOrDefault()?
+                                        .CompatibleAmmunition[0],
                                 SecondTank = colonial,
-                                SecondWeaponName = colonial.Weapons[0].Name,
+                                SecondWeaponName =
+                                    colonial.InstalledWeapons
+                                        .FirstOrDefault()?.Name,
                                 SecondAmmunition =
-                                    colonial.Weapons[0].CompatibleAmmunition[0],
+                                    colonial.InstalledWeapons
+                                        .FirstOrDefault()?
+                                        .CompatibleAmmunition[0],
                                 UseAllTankWeapons = true,
                                 FirstArmouredCombatAmmunitionOnly =
+                                    restrictOpponentAmmunition &&
                                     warden.Faction != subject.Faction,
                                 SecondArmouredCombatAmmunitionOnly =
+                                    restrictOpponentAmmunition &&
                                     colonial.Faction != subject.Faction,
                                 CombatDistanceMetres = DistanceMetres,
                                 FirstInitialHealthPercent = 100,
@@ -731,18 +828,32 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 scenario.ColonialArmourPercent))
             .ToArray();
 
-    private static TankProfile CreateCombatProfile(
-        TankProfile source,
+    private static IArmouredCombatVehicleProfile CreateCombatProfile(
+        IArmouredCombatVehicleProfile source,
         IReadOnlyList<WeaponProfile> weapons)
     {
-        var profile = source with { Weapons = weapons };
+        IArmouredCombatVehicleProfile profile = source switch
+        {
+            TankProfile tank => tank with { Weapons = weapons },
+            ArmouredFightingVehicleProfile vehicle => vehicle with
+            {
+                WeaponInstallations = vehicle.WeaponInstallations
+                    .Where(installation =>
+                        installation.InstalledWeapon is null ||
+                        weapons.Contains(installation.InstalledWeapon))
+                    .ToArray()
+            },
+            _ => throw new ArgumentException(
+                $"Unsupported armoured vehicle profile: {source.GetType().Name}.",
+                nameof(source))
+        };
         profile.Validate();
         return profile;
     }
 
     private void ReplaceWeapons(
         ObservableCollection<WeaponSelectionViewModel> destination,
-        TankProfile? tank)
+        IArmouredCombatVehicleProfile? vehicle)
     {
         foreach (var existing in destination)
         {
@@ -750,12 +861,12 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
 
         destination.Clear();
-        if (tank is null)
+        if (vehicle is null)
         {
             return;
         }
 
-        foreach (var weapon in tank.Weapons)
+        foreach (var weapon in vehicle.InstalledWeapons)
         {
             var selection = new WeaponSelectionViewModel(weapon);
             selection.PropertyChanged += WeaponSelectionChanged;
@@ -769,6 +880,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         if (eventArgs.PropertyName == nameof(WeaponSelectionViewModel.IsSelected))
         {
+            NotifyRangeAdjustment();
             if (sender is WeaponSelectionViewModel weapon &&
                 MassWeapons.Contains(weapon))
             {
@@ -836,7 +948,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             scenario.RefreshLocalization();
         }
 
-        foreach (var filter in VehicleFilters)
+        foreach (var filter in MassVehicleFilters)
         {
             filter.RefreshLocalization();
         }
@@ -863,6 +975,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(VehicleRosterSummary));
         OnPropertyChanged(nameof(MassTankSummary));
         OnPropertyChanged(nameof(MassOpponentCountText));
+        OnPropertyChanged(nameof(MassOpponentAmmunitionText));
+        NotifyRangeAdjustment();
 
         if (_reportRows.Count > 0)
         {
@@ -933,30 +1047,148 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             })
             .ToArray();
 
-    private void PopulateMassSubjectTanks(string? preferredTankName = null)
-    {
-        var previousName = preferredTankName ?? SelectedMassTank?.Name;
-        var source = SelectedMassFaction.Faction == Faction.Warden
-            ? TankCatalog.Wardens
-            : TankCatalog.Colonials;
+    private void PopulateMassSubjectTanks(string? preferredTankName = null) =>
+        PopulateMassSubjectVehicles(preferredTankName);
 
-        ReplaceTankCollection(MassSubjectTanks, source);
+    private void PopulateMassSubjectVehicles(
+        string? preferredVehicleName = null)
+    {
+        var previousName =
+            preferredVehicleName ?? SelectedMassTank?.Name;
+        var faction = SelectedMassFaction.Faction;
+        var source = GetFactionVehicles(
+            faction,
+            includeAfvs: false);
+        if (SelectedMassVehicleFilter.Code ==
+            VehicleFilterCodes.ArmouredFightingVehicles)
+        {
+            source = source.Concat(
+                GetFactionVehicles(faction, includeAfvs: true)
+                    .Where(vehicle =>
+                        vehicle is ArmouredFightingVehicleProfile));
+        }
+
+        ReplaceVehicleCollection(MassSubjectTanks, source);
         SelectedMassTank =
             MassSubjectTanks.FirstOrDefault(
-                tank => tank.Name == previousName) ??
+                vehicle => vehicle.Name == previousName) ??
             MassSubjectTanks.FirstOrDefault();
         OnPropertyChanged(nameof(MassOpponentCountText));
     }
 
-    private IReadOnlyList<TankProfile> GetMassOpponents()
+    private IReadOnlyList<IArmouredCombatVehicleProfile> GetMassOpponents()
     {
         var source = SelectedMassFaction.Faction == Faction.Warden
             ? TankCatalog.Colonials
-            : TankCatalog.Wardens;
+                .Cast<IArmouredCombatVehicleProfile>()
+                .Concat(ArmouredFightingVehicleCatalog.Colonials)
+            : TankCatalog.Wardens
+                .Cast<IArmouredCombatVehicleProfile>()
+                .Concat(ArmouredFightingVehicleCatalog.Wardens);
         return source
             .Where(SelectedMassVehicleFilter.Matches)
             .ToArray();
     }
+
+    private double GetDuelEngagementDistance() =>
+        ResolveEngagementDistance(
+            DistanceMetres,
+            WardenWeapons
+                .Where(item => item.IsSelected)
+                .Select(item => item.Weapon),
+            ColonialWeapons
+                .Where(item => item.IsSelected)
+                .Select(item => item.Weapon));
+
+    private MassRangeAdjustment GetMassRangeAdjustment()
+    {
+        var opponents = GetMassOpponents();
+        if (opponents.Count == 0)
+        {
+            return new MassRangeAdjustment(
+                0,
+                0,
+                DistanceMetres,
+                MaximumWeaponRange(MassWeapons
+                    .Where(item => item.IsSelected)
+                    .Select(item => item.Weapon)));
+        }
+
+        var subjectWeapons = MassWeapons
+            .Where(item => item.IsSelected)
+            .Select(item => item.Weapon)
+            .ToArray();
+        var subjectMaximumRange = MaximumWeaponRange(subjectWeapons);
+        var affected = 0;
+        var minimumDistance = DistanceMetres;
+
+        foreach (var opponent in opponents)
+        {
+            var opponentWeapons = opponent.InstalledWeapons.Where(weapon =>
+                MassOpponentsUseAllWeapons ||
+                weapon.CompatibleAmmunition.Any(ammunition =>
+                    ammunition.IsArmouredCombatAmmunition));
+            var engagementDistance = ResolveEngagementDistance(
+                DistanceMetres,
+                subjectWeapons,
+                opponentWeapons);
+            if (engagementDistance >= DistanceMetres - 0.000000001)
+            {
+                continue;
+            }
+
+            affected++;
+            minimumDistance = Math.Min(minimumDistance, engagementDistance);
+        }
+
+        return new MassRangeAdjustment(
+            affected,
+            opponents.Count,
+            minimumDistance,
+            subjectMaximumRange);
+    }
+
+    private static double ResolveEngagementDistance(
+        double initialDistance,
+        IEnumerable<WeaponProfile> firstWeapons,
+        IEnumerable<WeaponProfile> secondWeapons)
+    {
+        var firstMaximumRange = MaximumWeaponRange(firstWeapons);
+        var secondMaximumRange = MaximumWeaponRange(secondWeapons);
+        var limitingRange = (firstMaximumRange, secondMaximumRange) switch
+        {
+            (not null, not null) =>
+                Math.Min(firstMaximumRange.Value, secondMaximumRange.Value),
+            (not null, null) => firstMaximumRange.Value,
+            (null, not null) => secondMaximumRange.Value,
+            _ => initialDistance
+        };
+
+        return Math.Min(initialDistance, limitingRange);
+    }
+
+    private static double? MaximumWeaponRange(
+        IEnumerable<WeaponProfile> weapons)
+    {
+        var ranges = weapons
+            .Select(weapon => weapon.MaximumRangeMetres)
+            .ToArray();
+        return ranges.Length == 0 ? null : ranges.Max();
+    }
+
+    private void NotifyRangeAdjustment()
+    {
+        OnPropertyChanged(nameof(HasDuelRangeAdjustment));
+        OnPropertyChanged(nameof(DuelRangeAdjustmentText));
+        OnPropertyChanged(nameof(HasMassRangeAdjustment));
+        OnPropertyChanged(nameof(MassRangeAdjustmentText));
+    }
+
+    private sealed record MassRangeAdjustment(
+        int AffectedOpponents,
+        int TotalOpponents,
+        double MinimumEngagementDistance,
+        double? SubjectMaximumRange);
 
     private void PopulateMassResults(
         IReadOnlyList<TankComparisonReportRow> rows,
@@ -998,12 +1230,14 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         var previousWardenName = SelectedWarden?.Name;
         var previousColonialName = SelectedColonial?.Name;
 
-        ReplaceTankCollection(
+        ReplaceVehicleCollection(
             WardenTanks,
-            TankCatalog.Wardens.Where(SelectedVehicleFilter.Matches));
-        ReplaceTankCollection(
+            GetFactionVehicles(Faction.Warden, includeAfvs: true)
+                .Where(SelectedVehicleFilter.Matches));
+        ReplaceVehicleCollection(
             ColonialTanks,
-            TankCatalog.Colonials.Where(SelectedVehicleFilter.Matches));
+            GetFactionVehicles(Faction.Colonial, includeAfvs: true)
+                .Where(SelectedVehicleFilter.Matches));
 
         if (preserveSelection)
         {
@@ -1020,25 +1254,49 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(VehicleRosterSummary));
     }
 
-    private static void ReplaceTankCollection(
-        ObservableCollection<TankProfile> destination,
-        IEnumerable<TankProfile> source)
+    private static IEnumerable<IArmouredCombatVehicleProfile>
+        GetFactionVehicles(
+            Faction faction,
+            bool includeAfvs)
+    {
+        IEnumerable<IArmouredCombatVehicleProfile> vehicles =
+            faction == Faction.Warden
+                ? TankCatalog.Wardens
+                    .Cast<IArmouredCombatVehicleProfile>()
+                : TankCatalog.Colonials
+                    .Cast<IArmouredCombatVehicleProfile>();
+
+        if (!includeAfvs)
+        {
+            return vehicles;
+        }
+
+        return vehicles.Concat(
+            faction == Faction.Warden
+                ? ArmouredFightingVehicleCatalog.Wardens
+                : ArmouredFightingVehicleCatalog.Colonials);
+    }
+
+    private static void ReplaceVehicleCollection(
+        ObservableCollection<IArmouredCombatVehicleProfile> destination,
+        IEnumerable<IArmouredCombatVehicleProfile> source)
     {
         destination.Clear();
-        foreach (var tank in source)
+        foreach (var vehicle in source)
         {
-            destination.Add(tank);
+            destination.Add(vehicle);
         }
     }
 
-    private static string TankSummary(TankProfile? tank) =>
-        tank is null
+    private static string TankSummary(
+        IArmouredCombatVehicleProfile? vehicle) =>
+        vehicle is null
             ? LocalizationService.Get("TankNotSelected")
-            : $"{tank.Durability.MaximumHealth:0} HP  ·  " +
-              $"{tank.Durability.MaximumArmour:0} " +
+            : $"{vehicle.Durability.MaximumHealth:0} HP  ·  " +
+              $"{vehicle.Durability.MaximumArmour:0} " +
               $"{LocalizationService.Get("Armour")}  ·  " +
-              $"{tank.Durability.BasePenetrationChancePercent:0.#}–" +
-              $"{tank.Durability.MaximumPenetrationChancePercent:0.#}% " +
+              $"{vehicle.Durability.BasePenetrationChancePercent:0.#}–" +
+              $"{vehicle.Durability.MaximumPenetrationChancePercent:0.#}% " +
               $"{LocalizationService.Get("PenetrationChance")}";
 
     private void ClearResults()

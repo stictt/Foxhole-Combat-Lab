@@ -9,13 +9,22 @@ namespace FoxholeCombatSim.Simulation;
 public static class ArmourWearCalculator
 {
     public static ResolvedHitResult ApplyResolvedHit(
-        TankProfile target,
+        IArmouredCombatVehicleProfile target,
         VehicleCombatState state,
         AmmoProfile ammunition,
         double rawDamage,
         bool penetrated)
     {
-        target.Validate();
+        ArgumentNullException.ThrowIfNull(target);
+        switch (target)
+        {
+            case TankProfile tank:
+                tank.Validate();
+                break;
+            case ArmouredFightingVehicleProfile vehicle:
+                vehicle.Validate();
+                break;
+        }
         ammunition.Validate();
         ArgumentOutOfRangeException.ThrowIfNegative(rawDamage);
 

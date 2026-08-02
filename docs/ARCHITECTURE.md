@@ -10,7 +10,7 @@ assumptions.
 FoxholeCombatLab.sln
 ├── src/FoxholeCombatSim
 │   ├── Domain       immutable profiles and combat state
-│   ├── Data         tank, ammunition, resistance, and field-weapon catalogues
+│   ├── Data         tank, early-AFV, ammunition, resistance, and field-weapon catalogues
 │   ├── Simulation   penetration, damage, magazine, duel, and batch logic
 │   └── Reporting    CSV comparison reports
 ├── src/FoxholeCombatSim.Desktop
@@ -23,10 +23,27 @@ FoxholeCombatLab.sln
     └── FoxholeCombatSim.Desktop.Tests
 ```
 
-The core project has no dependency on WPF. Desktop code consumes the core
-catalogues and simulation APIs.
+The core project is a platform-neutral library with no dependency on WPF or a
+browser runtime. The console wrapper, WPF desktop application, and static
+Blazor WebAssembly application all consume the same catalogues and simulation
+APIs. This prevents the desktop and web implementations from drifting into
+different combat formulas.
 
 ## Domain model
+
+### `ICombatTargetProfile`
+
+The shared target contract deliberately keeps three concepts separate:
+
+- maximum health;
+- a `DamageResistanceProfile` (`Unarmoured`, `Light Armour`, or
+  `Heavy Armour`);
+- optional Tank Armour.
+
+`TankProfile` and `ArmouredFightingVehicleProfile` have Tank Armour, while the
+current `FieldWeaponProfile` does not—even when the field weapon uses Light or
+Heavy Armour resistance. In particular, Light Armour does not imply the
+presence or absence of Tank Armour.
 
 ### `TankProfile`
 
@@ -40,6 +57,24 @@ A tank profile contains:
 - crew, fuel, mobility, and repair data;
 - one or more `WeaponProfile` instances;
 - catalogue tags used by UI filters.
+
+### `ArmouredFightingVehicleProfile`
+
+The early-AFV catalogue is separate from `TankProfile` because an armoured
+car, tankette, landing APC, or half-track is not interchangeable with a tank
+loadout. Each profile contains:
+
+- an explicit vehicle class and Light or Heavy Armour resistance profile;
+- its own health, Tank Armour pool, and penetration range;
+- crew/passenger, inventory, mobility, fuel, repair, and subsystem data;
+- zero or more `VehicleWeaponInstallationProfile` records;
+- deployment requirements for platforms that must deploy before firing.
+
+A weapon installation is either a fixed weapon with a concrete
+`WeaponProfile`, or an empty detachable tripod mount with an explicit
+compatibility list. The base profiles for the Javelin, Hoplite, and Niska Mk. I
+therefore do not silently receive a chosen mounted weapon. This preserves the
+source data and allows a later UI to require a real loadout selection.
 
 ### `WeaponProfile`
 
@@ -101,6 +136,13 @@ The penetration roll and damage application are separate operations.
 
 The next penetration calculation reads the updated `VehicleCombatState`.
 
+The resistance catalogue is type-safe and contains all three land-target
+profiles. Catalogue factories resolve a `VehicleResistanceType` instead of
+using a boolean “light armour” switch. An ordinary vehicle can use
+`Unarmoured`, an armoured car can combine `LightArmour` resistance with Tank
+Armour, a tankette can use `HeavyArmour`, and a field weapon can have an armour
+resistance profile without having Tank Armour.
+
 ## Weapon timeline
 
 `MagazineWeaponController` is a small state machine:
@@ -133,8 +175,11 @@ Every mounted weapon receives its own `WeaponRuntimeState`. A Silverhand's
 6. applies penetration, damage, and armour wear;
 7. stops at destruction or the configured timeout.
 
-The engine supports participant approach speeds, but the current batch UI
-creates stationary setups after selecting the initial combat distance.
+The engine supports participant approach speeds. The batch abstraction instead
+uses the selected distance as the encounter start, grants the optional single
+range-advantage shot, and then clamps the regular duel distance to the maximum
+range of the shorter-ranged armed participant. Continuous movement, kiting, and
+disengagement are still outside the current model.
 
 ## Monte Carlo batches
 
@@ -157,7 +202,9 @@ target/source configuration immediately whenever a slider or selection changes.
 It combines:
 
 - target health and Tank Armour state;
-- standalone ammunition, mounted tank weapons, or field weapons;
+- any of the 37 tank or 24 early-AFV target profiles;
+- standalone ammunition, fixed weapons from 56 armed vehicle profiles, or
+  field weapons;
 - approximate front/side/rear geometry;
 - weapon range validation;
 - penetration and next-shot armour state;
@@ -168,6 +215,17 @@ It combines:
 This makes the lab useful for understanding why a batch result changes, while
 the batch simulator measures how the complete timing model behaves over many
 duels.
+
+Both duel and mass comparison use `IArmouredCombatVehicleProfile` for their
+participants. The normal tank rosters remain tank-only, while the dedicated
+Armoured Fighting Vehicles roster contributes all 24 early AFVs, 12 per
+faction. In mass mode the same-faction AFVs are added to the subject selector
+when that roster is active. An AFV with no fixed weapon produces an empty
+runtime loadout instead of receiving a synthetic weapon; it can still be
+targeted and destroyed normally. Unlike the tank rosters, the AFV roster does
+not apply the armoured-combat-ammunition filter: machine guns and other light
+fixed weapons remain active because the resistance model allows them to damage
+Light Armour targets.
 
 ## Data and UI boundaries
 
@@ -191,6 +249,9 @@ from Git.
 - The laboratory maps a circular bearing to approximate hit zones.
 - Artillery deployment, fire damage over time, and delayed Tremola detonation
   are not implemented.
+- Detachable tripod mounts and compatibility lists are modelled, but a mounted
+  weapon cannot yet be selected as a vehicle loadout. Their base profiles remain
+  unarmed in duel and mass comparison.
 - Live balance changes can invalidate catalogue values.
 
 Any change that narrows these boundaries should include a deterministic test

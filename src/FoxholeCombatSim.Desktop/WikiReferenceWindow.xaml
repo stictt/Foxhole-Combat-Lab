@@ -1277,14 +1277,17 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="{DynamicResource WikiColumnDamageReceived}"
-                                                Binding="{Binding DamageReceived}"
-                                                Width="150" />
-                            <DataGridTextColumn Header="{DynamicResource WikiColumnDamageMitigated}"
-                                                Binding="{Binding DamageMitigated}"
-                                                Width="160" />
-                            <DataGridTextColumn Header="{DynamicResource WikiColumnPracticalUse}"
-                                                Binding="{Binding PracticalUse}"
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnUnarmoured}"
+                                                Binding="{Binding UnarmouredDamageReceived}"
+                                                SortMemberPath="UnarmouredSortValue"
+                                                Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnLightArmour}"
+                                                Binding="{Binding LightArmourDamageReceived}"
+                                                SortMemberPath="LightArmourSortValue"
+                                                Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnHeavyArmour}"
+                                                Binding="{Binding HeavyArmourDamageReceived}"
+                                                SortMemberPath="HeavyArmourSortValue"
                                                 Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
@@ -1322,6 +1325,9 @@
                             <DataGridTextColumn Header="{DynamicResource WikiColumnClass}"
                                                 Binding="{Binding Class}"
                                                 Width="155" />
+                            <DataGridTextColumn Header="{DynamicResource WikiColumnResistance}"
+                                                Binding="{Binding Resistance}"
+                                                Width="125" />
                             <DataGridTextColumn Header="{DynamicResource WikiColumnWeaponRange}"
                                                 Binding="{Binding WeaponRange}"
                                                 SortMemberPath="WeaponRange"
@@ -1475,7 +1481,7 @@
                                             BorderThickness="1"
                                             CornerRadius="48"
                                             Padding="16">
-                                        <Image Source="/FoxholeCombatSim.Desktop;component/Assets/Factions/LogoWarden64.png"
+                                        <Image Source="{Binding AuthorFactionIcon}"
                                                Stretch="Uniform"
                                                SnapsToDevicePixels="True" />
                                     </Border>

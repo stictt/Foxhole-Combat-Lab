@@ -1,0 +1,10 @@
+{
+  "name": "foxhole-combat-lab",
+  "compatibility_date": "2026-08-02",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./artifacts/web/publish/wwwroot",
+    "not_found_handling": "single-page-application"
+  }
+}

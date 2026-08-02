@@ -23,7 +23,8 @@
 **Foxhole Combat Lab** is an open-source armoured-combat research simulator
 for [Foxhole](https://www.foxholegame.com/). It combines a deterministic
 .NET simulation engine, Monte Carlo tank duels, a multilingual WPF desktop
-application, and an interactive penetration laboratory.
+application, a standalone Blazor WebAssembly application, and an interactive
+penetration laboratory.
 
 The goal is not to declare one tank universally “best.” The goal is to make
 combat assumptions explicit, repeatable, and easy to compare.
@@ -51,14 +52,15 @@ combat assumptions explicit, repeatable, and easy to compare.
 
 | Area | Capabilities |
 |---|---|
-| Vehicle catalogue | 37 Warden and Colonial tanks with health, Tank Armour, penetration range, resistances, subsystems, mobility, repair, and mounted weapons |
-| Weapons and ammunition | 27 ammunition profiles, 12 damage types, independent weapon magazines, per-round or full-magazine reloads, fractional action timers, and weapon damage modifiers |
+| Vehicle catalogue | 37 tanks for duel simulation plus 24 early armoured fighting vehicles, with health, Tank Armour, penetration range, resistance type, subsystems, mobility, repair, and weapon-installation data |
+| Weapons and ammunition | 28 ammunition profiles, 12 damage types, three vehicle resistance profiles, independent weapon magazines, per-round or full-magazine reloads, fractional action timers, and weapon damage modifiers |
 | Field weapons | 16 push guns available as penetration-lab shot sources |
 | Duel simulation | 1 × 1 cross-faction battles with all mounted weapons firing independently |
 | Mass comparison | One selected vehicle versus an entire opposing catalogue, across four configurable armour scenarios |
 | Interactive laboratory | Live penetration chance, range and angle modifiers, damage, armour wear, expected shots, DPM, disable/destruction time, and subsystem critical chances |
 | Built-in reference | Searchable tables for ammunition, resistances, tanks, mechanics, and links to the Official Foxhole Wiki |
 | Localization | Russian, English, and Simplified Chinese with persisted application settings |
+| Web application | Static, serverless Blazor WebAssembly build with duel, mass comparison, laboratory, reference, local settings, and CSV export |
 
 ## The simulation model
 
@@ -98,6 +100,17 @@ result damages health and, for armour-degrading ammunition, wears Tank Armour.
 The next shot therefore observes the target's new armour state and may receive
 a higher penetration chance.
 
+Damage resistance and Tank Armour are modelled independently. A target may be
+Unarmoured, Light Armour, or Heavy Armour and may have Tank Armour or no Tank
+Armour at all. The current reference catalogue uses this distinction for
+armoured cars, tankettes, landing APCs, half-tracks, and the armoured rocket
+platform. A Light Armour resistance profile therefore never implies that Tank
+Armour is absent.
+
+Three half-track profiles have an empty detachable tripod mount instead of a
+fictional built-in weapon. Their compatible mounted weapons are stored
+explicitly, ready for a later configurable-loadout UI.
+
 Every mounted weapon owns an independent runtime state:
 
 ```text
@@ -130,15 +143,20 @@ opening shot before the regular timeline begins.
 
 ### Mass comparison
 
-Choose a subject faction, a subject tank, and an opponent catalogue:
+Choose a subject faction, a subject vehicle, and an opponent catalogue:
 
 - main battle tanks;
 - Battle Tanks and Super Tanks;
-- all armoured vehicles in the tank catalogue.
+- all armoured vehicles in the tank catalogue;
+- Armoured Fighting Vehicles.
 
 The simulator runs every cross-faction matchup and ranks the results by the
 subject tank's mean win rate. Opponents can be restricted to armoured-combat
-ammunition, excluding weapons such as Tremola launchers.
+ammunition, excluding weapons such as Tremola launchers. The AFV roster instead
+uses every fixed weapon, including machine guns and light armament, because
+those damage its Light Armour targets. It contains 12 vehicles from the opposing
+faction (24 in total); base vehicles with an empty tripod mount or no fixed
+armament remain unarmed.
 
 ## Interactive penetration laboratory
 
@@ -147,7 +165,7 @@ The laboratory is a live, single-shot analysis surface:
 - rotate the attack direction around the target;
 - move between front, side, and rear hit zones;
 - adjust distance, target health, and remaining Tank Armour;
-- fire a standalone ammunition type, a tank weapon, or a field weapon;
+- fire a standalone ammunition type, a fixed vehicle weapon, or a field weapon;
 - inspect the complete penetration breakdown;
 - compare raw and resisted damage;
 - estimate armour wear and the next-shot penetration chance;
@@ -155,7 +173,11 @@ The laboratory is a live, single-shot analysis surface:
 - inspect track, fuel, and turret/cannon critical chances.
 
 The built-in Wiki window also exposes damage-type icons, sortable numeric tank
-data, canonical source links, and the complete local catalogue.
+data, canonical source links, and the complete local catalogue. The laboratory
+can use all 61 catalogued armoured vehicles as targets and the fixed weapons of
+all 56 armed profiles as shot sources. All 24 early AFVs can now participate in
+1 × 1 duels. When the AFV mass roster is selected, its 12 same-faction AFVs are
+also added to the subject selector alongside the faction's tanks.
 
 ## Download a ready-to-run build
 
@@ -198,11 +220,25 @@ dotnet run --project .\src\FoxholeCombatSim.Desktop -c Release
 ### Run the console research tool
 
 ```powershell
-dotnet run --project .\src\FoxholeCombatSim -c Release
-dotnet run --project .\src\FoxholeCombatSim -c Release -- --iterations 1000
-dotnet run --project .\src\FoxholeCombatSim -c Release -- --tank "Silverhand"
-dotnet run --project .\src\FoxholeCombatSim -c Release -- --output C:\Reports
+dotnet run --project .\src\FoxholeCombatSim.Console -c Release
+dotnet run --project .\src\FoxholeCombatSim.Console -c Release -- --iterations 1000
+dotnet run --project .\src\FoxholeCombatSim.Console -c Release -- --tank "Silverhand"
+dotnet run --project .\src\FoxholeCombatSim.Console -c Release -- --output C:\Reports
 ```
+
+### Run or package the web application
+
+```powershell
+dotnet run --project .\src\FoxholeCombatSim.Web -c Release
+.\tools\Publish-Web.ps1
+```
+
+The packaging script creates
+`artifacts/packages/FoxholeCombatLab-Web-CloudflareDrop.zip`. Its root contains
+`index.html`, so the archive can be dropped directly onto
+[Cloudflare Drop](https://www.cloudflare.com/drop/). The application performs
+all calculations in the browser, needs no API or database, stores settings in
+`localStorage`, and never sends simulation inputs to a server.
 
 ### Run checks
 
@@ -211,7 +247,7 @@ dotnet run --project .\tests\FoxholeCombatSim.Tests -c Release
 dotnet run --project .\tests\FoxholeCombatSim.Desktop.Tests -c Release
 ```
 
-The current suite contains **36 core simulation checks** and **14 desktop,
+The current suite contains **45 core simulation checks** and **14 desktop,
 settings, localization, and catalogue checks**.
 
 ## Accuracy and current boundaries
@@ -220,13 +256,17 @@ The model is intended to be inspectable rather than opaque. Important current
 boundaries are documented instead of hidden:
 
 - duel simulations do not yet apply subsystem-disable effects to behaviour;
-- the batch UI currently uses stationary participants after the starting
-  distance is chosen;
+- the distance control sets the start of the encounter; after the optional free
+  range shot, the fight closes abstractly to the shorter-ranged armed vehicle's
+  maximum range, while further movement and disengagement are not simulated;
 - physical hitboxes and projectile travel are abstracted;
 - the duel angle input is a penetration bonus range, while the laboratory's
   circular direction control is an approximation of hit-zone geometry;
 - artillery deployment, fire damage over time, and the Tremola fuse are not
   simulated yet;
+- detachable tripod weapons are represented as compatible empty mounts and
+  cannot yet be selected as a vehicle loadout; their base vehicles therefore
+  remain unarmed in duel and mass comparison;
 - catalogue values can become stale after Foxhole updates.
 
 Please treat results as research estimates, not guaranteed live-server
@@ -236,8 +276,10 @@ outcomes. Corrections backed by reproducible sources are welcome.
 
 ```text
 src/
-  FoxholeCombatSim/          domain model, catalogues, simulation, reports
+  FoxholeCombatSim/          shared domain model, catalogues, simulation, reports
+  FoxholeCombatSim.Console/  command-line research wrapper
   FoxholeCombatSim.Desktop/  WPF UI, localization, settings, Wiki and lab
+  FoxholeCombatSim.Web/      static Blazor WebAssembly UI
 tests/
   FoxholeCombatSim.Tests/          core mechanics checks
   FoxholeCombatSim.Desktop.Tests/  desktop/catalogue/localization checks

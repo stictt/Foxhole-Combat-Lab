@@ -6,17 +6,17 @@ public sealed record SimpleSimulationStage
 {
     public required string Name { get; init; }
 
-    public required TankProfile FirstTank { get; init; }
+    public required IArmouredCombatVehicleProfile FirstTank { get; init; }
 
-    public required string FirstWeaponName { get; init; }
+    public string? FirstWeaponName { get; init; }
 
-    public required AmmoProfile FirstAmmunition { get; init; }
+    public AmmoProfile? FirstAmmunition { get; init; }
 
-    public required TankProfile SecondTank { get; init; }
+    public required IArmouredCombatVehicleProfile SecondTank { get; init; }
 
-    public required string SecondWeaponName { get; init; }
+    public string? SecondWeaponName { get; init; }
 
-    public required AmmoProfile SecondAmmunition { get; init; }
+    public AmmoProfile? SecondAmmunition { get; init; }
 
     public bool UseAllTankWeapons { get; init; }
 
@@ -54,9 +54,7 @@ public sealed record SimpleSimulationStage
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(Name);
         ArgumentNullException.ThrowIfNull(FirstTank);
-        ArgumentNullException.ThrowIfNull(FirstAmmunition);
         ArgumentNullException.ThrowIfNull(SecondTank);
-        ArgumentNullException.ThrowIfNull(SecondAmmunition);
         ArgumentNullException.ThrowIfNull(AngleBonusRangePercent);
         FirstTank.Validate();
         SecondTank.Validate();
@@ -76,20 +74,16 @@ public sealed record SimpleSimulationStage
                 "Only Colonial-versus-Warden simulation stages are allowed.");
         }
 
-        var firstWeapon = FirstTank.Weapons.Single(item => item.Name == FirstWeaponName);
-        var secondWeapon = SecondTank.Weapons.Single(item => item.Name == SecondWeaponName);
-
-        if (!firstWeapon.CompatibleAmmunition.Contains(FirstAmmunition))
-        {
-            throw new ArgumentException(
-                $"{FirstAmmunition.Name} is not compatible with {FirstWeaponName}.");
-        }
-
-        if (!secondWeapon.CompatibleAmmunition.Contains(SecondAmmunition))
-        {
-            throw new ArgumentException(
-                $"{SecondAmmunition.Name} is not compatible with {SecondWeaponName}.");
-        }
+        ValidateSelectedWeapon(
+            FirstTank,
+            FirstWeaponName,
+            FirstAmmunition,
+            nameof(FirstWeaponName));
+        ValidateSelectedWeapon(
+            SecondTank,
+            SecondWeaponName,
+            SecondAmmunition,
+            nameof(SecondWeaponName));
     }
 
     private static void ValidatePercent(double value, string parameterName)
@@ -100,6 +94,34 @@ public sealed record SimpleSimulationStage
                 parameterName,
                 value,
                 "Expected 0-100%.");
+        }
+    }
+
+    private void ValidateSelectedWeapon(
+        IArmouredCombatVehicleProfile vehicle,
+        string? weaponName,
+        AmmoProfile? ammunition,
+        string parameterName)
+    {
+        if (weaponName is null || ammunition is null)
+        {
+            if (!UseAllTankWeapons || vehicle.InstalledWeapons.Count > 0)
+            {
+                throw new ArgumentException(
+                    $"A weapon and ammunition are required for {vehicle.Name}.",
+                    parameterName);
+            }
+
+            return;
+        }
+
+        var weapon = vehicle.InstalledWeapons.Single(
+            item => item.Name == weaponName);
+        if (!weapon.CompatibleAmmunition.Contains(ammunition))
+        {
+            throw new ArgumentException(
+                $"{ammunition.Name} is not compatible with {weaponName}.",
+                parameterName);
         }
     }
 }

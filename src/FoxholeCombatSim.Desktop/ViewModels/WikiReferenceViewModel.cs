@@ -25,10 +25,13 @@ public sealed class WikiReferenceViewModel
             .ToArray();
 
         Tanks = TankCatalog.All
-            .OrderBy(item => item.Faction)
-            .ThenBy(item => item.Class)
-            .ThenBy(item => item.Name, StringComparer.Ordinal)
             .Select(CreateTankRow)
+            .Concat(
+                ArmouredFightingVehicleCatalog.All.Select(
+                    CreateArmouredFightingVehicleRow))
+            .OrderBy(item => item.Faction, StringComparer.CurrentCulture)
+            .ThenBy(item => item.Class, StringComparer.CurrentCulture)
+            .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ToArray();
 
         Sources =
@@ -66,6 +69,10 @@ public sealed class WikiReferenceViewModel
                 "WikiSourceVehiclesDescription",
                 "https://foxhole.wiki.gg/wiki/Land_Vehicles"),
             Source(
+                "WikiSourceMountedWeapons",
+                "WikiSourceMountedWeaponsDescription",
+                "https://foxhole.wiki.gg/wiki/Mounted_Weapons"),
+            Source(
                 "WikiSourceTiers",
                 "WikiSourceTiersDescription",
                 "https://foxhole.wiki.gg/wiki/Vehicle_Tiers")
@@ -81,6 +88,9 @@ public sealed class WikiReferenceViewModel
     public IReadOnlyList<WikiTankRow> Tanks { get; }
 
     public IReadOnlyList<WikiSourceRow> Sources { get; }
+
+    public string AuthorFactionIcon { get; } =
+        DamageTypeIconCatalog.GetWardenFactionResourcePath();
 
     private static WikiAmmunitionRow CreateAmmunitionRow(AmmoProfile ammunition)
     {
@@ -115,63 +125,123 @@ public sealed class WikiReferenceViewModel
 
     private static WikiResistanceRow CreateResistanceRow(DamageType damageType)
     {
-        var received = ResistanceCatalog.HeavyArmour
-            .GetDamageTakenMultiplier(damageType);
-        var receivedPercent = received * 100;
-        var mitigationPercent = (1 - received) * 100;
-
         return new WikiResistanceRow(
             LocalizeDamageType(damageType),
             DamageTypeIconCatalog.GetResourcePath(damageType),
-            $"{Number(receivedPercent)}%",
-            $"{Number(mitigationPercent)}%",
-            LocalizeResistanceUse(damageType),
+            PercentReceived(ResistanceCatalog.Unarmoured, damageType),
+            PercentReceived(ResistanceCatalog.LightArmour, damageType),
+            PercentReceived(ResistanceCatalog.HeavyArmour, damageType),
+            ResistanceCatalog.Unarmoured.GetDamageTakenMultiplier(damageType),
+            ResistanceCatalog.LightArmour.GetDamageTakenMultiplier(damageType),
+            ResistanceCatalog.HeavyArmour.GetDamageTakenMultiplier(damageType),
             DamageTypeWikiPage(damageType));
     }
 
     private static WikiTankRow CreateTankRow(TankProfile tank)
     {
-        var weapons = string.Join(
+        return CreateVehicleRow(
+            tank.Name,
+            tank.Faction,
+            LocalizationService.Get($"TankClass{tank.Class}"),
+            tank.Durability,
+            tank.DisableThresholdPercent,
+            tank.ResistanceType,
+            tank.Weapons,
+            WeaponDescription(tank.Weapons),
+            tank.Source);
+    }
+
+    private static WikiTankRow CreateArmouredFightingVehicleRow(
+        ArmouredFightingVehicleProfile vehicle)
+    {
+        var installations = vehicle.WeaponInstallations.Count == 0
+            ? LocalizationService.Get("WikiNoArmament")
+            : string.Join(
+                "  •  ",
+                vehicle.WeaponInstallations.Select(installation =>
+                    installation.InstallationType ==
+                    VehicleWeaponInstallationType.DetachableTripodMount
+                        ? LocalizationService.Format(
+                            "WikiDetachableTripodMount",
+                            string.Join(
+                                ", ",
+                                installation.CompatibleMountedEquipment))
+                        : WeaponDescription(
+                            [installation.InstalledWeapon!])));
+
+        return CreateVehicleRow(
+            vehicle.Name,
+            vehicle.Faction,
+            LocalizationService.Get(
+                $"ArmouredFightingVehicleClass{vehicle.Class}"),
+            vehicle.Durability,
+            vehicle.DisableThresholdPercent,
+            vehicle.ResistanceType,
+            vehicle.InstalledWeapons,
+            installations,
+            vehicle.Source);
+    }
+
+    private static WikiTankRow CreateVehicleRow(
+        string name,
+        Faction faction,
+        string className,
+        ArmouredVehicleProfile durability,
+        double disableThresholdPercent,
+        VehicleResistanceType resistanceType,
+        IReadOnlyList<WeaponProfile> weapons,
+        string weaponDescription,
+        Uri source)
+    {
+        var minimumWeaponRange = weapons.Count > 0
+            ? weapons.Min(weapon => weapon.MaximumRangeMetres)
+            : 0;
+        var maximumWeaponRange = weapons.Count > 0
+            ? weapons.Max(weapon => weapon.MaximumRangeMetres)
+            : 0;
+        var weaponRange = weapons.Count > 0
+            ? string.Join(
+                "  •  ",
+                weapons.Select(weapon =>
+                    weapon.MinimumRangeMetres > 0
+                        ? $"{Number(weapon.MinimumRangeMetres)}–" +
+                          $"{Number(weapon.MaximumRangeMetres)} m"
+                        : $"{Number(weapon.MaximumRangeMetres)} m"))
+            : LocalizationService.Get("WikiNone");
+
+        return new WikiTankRow(
+            name,
+            LocalizeFaction(faction),
+            className,
+            LocalizeResistanceType(resistanceType),
+            weaponRange,
+            Number(durability.MaximumHealth),
+            Number(durability.MaximumArmour),
+            $"{Number(durability.BasePenetrationChancePercent)}–" +
+            $"{Number(durability.MaximumPenetrationChancePercent)}%",
+            $"{Number(disableThresholdPercent * 100)}%",
+            weaponDescription,
+            minimumWeaponRange,
+            maximumWeaponRange,
+            durability.MaximumHealth,
+            durability.MaximumArmour,
+            durability.BasePenetrationChancePercent * 1000 +
+            durability.MaximumPenetrationChancePercent,
+            disableThresholdPercent,
+            source);
+    }
+
+    private static string WeaponDescription(
+        IReadOnlyList<WeaponProfile> weapons) =>
+        string.Join(
             "  •  ",
-            tank.Weapons.Select(weapon =>
+            weapons.Select(weapon =>
             {
                 var ammunition = string.Join(
                     "/",
                     weapon.CompatibleAmmunition.Select(item => item.Name));
                 return $"{weapon.Name} [{ammunition}]";
             }));
-        var minimumWeaponRange = tank.Weapons.Min(
-            weapon => weapon.MaximumRangeMetres);
-        var maximumWeaponRange = tank.Weapons.Max(
-            weapon => weapon.MaximumRangeMetres);
-        var weaponRange = string.Join(
-            "  •  ",
-            tank.Weapons.Select(weapon =>
-                weapon.MinimumRangeMetres > 0
-                    ? $"{Number(weapon.MinimumRangeMetres)}–" +
-                      $"{Number(weapon.MaximumRangeMetres)} m"
-                    : $"{Number(weapon.MaximumRangeMetres)} m"));
-
-        return new WikiTankRow(
-            tank.Name,
-            LocalizeFaction(tank.Faction),
-            LocalizationService.Get($"TankClass{tank.Class}"),
-            weaponRange,
-            Number(tank.Durability.MaximumHealth),
-            Number(tank.Durability.MaximumArmour),
-            $"{Number(tank.Durability.BasePenetrationChancePercent)}–" +
-            $"{Number(tank.Durability.MaximumPenetrationChancePercent)}%",
-            $"{Number(tank.DisableThresholdPercent * 100)}%",
-            weapons,
-            minimumWeaponRange,
-            maximumWeaponRange,
-            tank.Durability.MaximumHealth,
-            tank.Durability.MaximumArmour,
-            tank.Durability.BasePenetrationChancePercent * 1000 +
-            tank.Durability.MaximumPenetrationChancePercent,
-            tank.DisableThresholdPercent,
-            tank.Source);
-    }
 
     private static WikiSourceRow Source(
         string titleKey,
@@ -188,8 +258,14 @@ public sealed class WikiReferenceViewModel
     private static string LocalizeDamageType(DamageType damageType) =>
         LocalizationService.Get($"WikiDamageType{damageType}");
 
-    private static string LocalizeResistanceUse(DamageType damageType) =>
-        LocalizationService.Get($"WikiResistanceUse{damageType}");
+    private static string LocalizeResistanceType(
+        VehicleResistanceType resistanceType) =>
+        LocalizationService.Get($"VehicleResistanceType{resistanceType}");
+
+    private static string PercentReceived(
+        DamageResistanceProfile profile,
+        DamageType damageType) =>
+        $"{Number(profile.GetDamageTakenMultiplier(damageType) * 100)}%";
 
     private static Uri WikiPage(string pageTitle)
     {
@@ -252,15 +328,19 @@ public sealed record WikiAmmunitionRow(
 public sealed record WikiResistanceRow(
     string DamageType,
     string DamageTypeIcon,
-    string DamageReceived,
-    string DamageMitigated,
-    string PracticalUse,
+    string UnarmouredDamageReceived,
+    string LightArmourDamageReceived,
+    string HeavyArmourDamageReceived,
+    double UnarmouredSortValue,
+    double LightArmourSortValue,
+    double HeavyArmourSortValue,
     Uri WikiUri);
 
 public sealed record WikiTankRow(
     string Name,
     string Faction,
     string Class,
+    string Resistance,
     string WeaponRange,
     string Health,
     string Armour,

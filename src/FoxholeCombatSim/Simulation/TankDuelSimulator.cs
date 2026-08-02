@@ -181,6 +181,7 @@ public static class TankDuelSimulator
                 .ThenBy(item => item.WeaponIndex)
                 .ToArray();
             var shotLog = new List<DuelShotEvent>();
+            double? destructionTime = null;
 
             foreach (var group in scheduledShots.GroupBy(
                          item => item.OffsetSeconds,
@@ -247,11 +248,22 @@ public static class TankDuelSimulator
                     }
 
                     shotLog.Add(shotEvent);
+
+                    if ((first.IsDestroyed || second.IsDestroyed) &&
+                        destructionTime is null)
+                    {
+                        destructionTime = shotEvent.TimeSeconds;
+                    }
                 }
             }
 
-            distance = Math.Max(0, distanceAtTickStart - closingSpeed * tickDuration);
-            elapsed += tickDuration;
+            var elapsedWithinTick = destructionTime is null
+                ? tickDuration
+                : Math.Clamp(destructionTime.Value - elapsed, 0, tickDuration);
+            distance = Math.Max(
+                0,
+                distanceAtTickStart - closingSpeed * elapsedWithinTick);
+            elapsed += elapsedWithinTick;
 
             if (scenario.CaptureTimeline)
             {
@@ -261,6 +273,11 @@ public static class TankDuelSimulator
                     Snapshot(first),
                     Snapshot(second),
                     shotLog));
+            }
+
+            if (destructionTime is not null)
+            {
+                break;
             }
         }
 

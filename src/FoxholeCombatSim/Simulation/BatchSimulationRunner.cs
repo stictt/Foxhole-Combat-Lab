@@ -9,10 +9,14 @@ public static class BatchSimulationRunner
         stage.Validate();
 
         var random = new Random(stage.RandomSeed);
-        var firstWeapon = stage.FirstTank.Weapons
-            .Single(item => item.Name == stage.FirstWeaponName);
-        var secondWeapon = stage.SecondTank.Weapons
-            .Single(item => item.Name == stage.SecondWeaponName);
+        var firstWeapon = stage.FirstWeaponName is null
+            ? null
+            : stage.FirstTank.InstalledWeapons.Single(
+                item => item.Name == stage.FirstWeaponName);
+        var secondWeapon = stage.SecondWeaponName is null
+            ? null
+            : stage.SecondTank.InstalledWeapons.Single(
+                item => item.Name == stage.SecondWeaponName);
         var firstWeapons = ResolveWeapons(
             stage.FirstTank,
             firstWeapon,
@@ -25,6 +29,10 @@ public static class BatchSimulationRunner
             stage.SecondAmmunition,
             stage.UseAllTankWeapons,
             stage.SecondArmouredCombatAmmunitionOnly);
+        var engagementDistance = ResolveEngagementDistance(
+            stage.CombatDistanceMetres,
+            firstWeapons,
+            secondWeapons);
         var firstWins = 0;
         var secondWins = 0;
         var mutualDestructions = 0;
@@ -56,7 +64,7 @@ public static class BatchSimulationRunner
             var duel = TankDuelSimulator.Run(new DuelScenario(
                 First: firstSetup,
                 Second: secondSetup,
-                InitialDistanceMetres: stage.CombatDistanceMetres,
+                InitialDistanceMetres: engagementDistance,
                 RandomSeed: duelSeed,
                 TickSeconds: stage.TickSeconds,
                 MaximumDurationSeconds: stage.MaximumDuelDurationSeconds,
@@ -107,9 +115,42 @@ public static class BatchSimulationRunner
             secondWins == 0 ? 0 : secondWinnerArmourSum / secondWins);
     }
 
+    /// <summary>
+    /// The distance control represents the start of the encounter. After the
+    /// optional free range-advantage shot, a shorter-ranged armed participant
+    /// is allowed to close just far enough to use its longest available
+    /// weapon. This preserves the original one-free-shot abstraction without
+    /// producing a permanent stalemate a few metres outside weapon range.
+    /// </summary>
+    private static double ResolveEngagementDistance(
+        double initialDistanceMetres,
+        IReadOnlyList<DuelWeaponSetup> firstWeapons,
+        IReadOnlyList<DuelWeaponSetup> secondWeapons)
+    {
+        var firstMaximumRange = MaximumWeaponRange(firstWeapons);
+        var secondMaximumRange = MaximumWeaponRange(secondWeapons);
+
+        var limitingRange = (firstMaximumRange, secondMaximumRange) switch
+        {
+            (not null, not null) =>
+                Math.Min(firstMaximumRange.Value, secondMaximumRange.Value),
+            (not null, null) => firstMaximumRange.Value,
+            (null, not null) => secondMaximumRange.Value,
+            _ => initialDistanceMetres
+        };
+
+        return Math.Min(initialDistanceMetres, limitingRange);
+    }
+
+    private static double? MaximumWeaponRange(
+        IReadOnlyList<DuelWeaponSetup> weapons) =>
+        weapons.Count == 0
+            ? null
+            : weapons.Max(item => item.Weapon.MaximumRangeMetres);
+
     private static DuelParticipantSetup CreateSetup(
         string id,
-        TankProfile tank,
+        IArmouredCombatVehicleProfile tank,
         IReadOnlyList<DuelWeaponSetup> weapons,
         double healthPercent,
         double armourPercent) =>
@@ -123,14 +164,17 @@ public static class BatchSimulationRunner
                 Armour: tank.Durability.MaximumArmour * armourPercent / 100));
 
     private static IReadOnlyList<DuelWeaponSetup> ResolveWeapons(
-        TankProfile tank,
-        WeaponProfile selectedWeapon,
-        AmmoProfile selectedAmmunition,
+        IArmouredCombatVehicleProfile tank,
+        WeaponProfile? selectedWeapon,
+        AmmoProfile? selectedAmmunition,
         bool useAllTankWeapons,
         bool armouredCombatAmmunitionOnly)
     {
         if (!useAllTankWeapons)
         {
+            ArgumentNullException.ThrowIfNull(selectedWeapon);
+            ArgumentNullException.ThrowIfNull(selectedAmmunition);
+
             if (armouredCombatAmmunitionOnly &&
                 !selectedAmmunition.IsArmouredCombatAmmunition)
             {
@@ -145,11 +189,12 @@ public static class BatchSimulationRunner
             ];
         }
 
-        return tank.Weapons
+        return tank.InstalledWeapons
             .Select(weapon => new
             {
                 Weapon = weapon,
                 Ammunition = weapon == selectedWeapon &&
+                             selectedAmmunition is not null &&
                              (!armouredCombatAmmunitionOnly ||
                               selectedAmmunition.IsArmouredCombatAmmunition)
                     ? selectedAmmunition

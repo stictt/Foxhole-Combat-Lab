@@ -1,7 +1,10 @@
+using System.Collections;
+using System.Resources;
 using FoxholeCombatSim.Data;
 using FoxholeCombatSim.Desktop.Localization;
 using FoxholeCombatSim.Desktop.Settings;
 using FoxholeCombatSim.Desktop.ViewModels;
+using FoxholeCombatSim.Domain;
 
 var temporaryDirectory = Path.Combine(
     Path.GetTempPath(),
@@ -100,7 +103,7 @@ try
         "Wiki authors localization");
     var wikiReference = new WikiReferenceViewModel();
     Assert(
-        wikiReference.Ammunition.Count == 27,
+        wikiReference.Ammunition.Count == 28,
         "Wiki ammunition catalog");
     Assert(
         wikiReference.Resistances.Count == 12,
@@ -111,9 +114,63 @@ try
             .Distinct(StringComparer.Ordinal)
             .Count() == 12,
         "Wiki damage types expose distinct icon resources");
+    var desktopAssembly = typeof(WikiReferenceViewModel).Assembly;
+    var generatedResourcesName = desktopAssembly
+        .GetManifestResourceNames()
+        .Single(name => name.EndsWith(
+            ".g.resources",
+            StringComparison.OrdinalIgnoreCase));
+    using (var generatedResourcesStream =
+           desktopAssembly.GetManifestResourceStream(
+               generatedResourcesName) ??
+           throw new InvalidOperationException(
+               "WPF generated resource stream is missing."))
+    using (var resourceReader =
+           new ResourceReader(generatedResourcesStream))
+    {
+        var packagedResources = resourceReader
+            .Cast<DictionaryEntry>()
+            .Select(entry => (string)entry.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var imagePaths = wikiReference.Ammunition
+            .Select(item => item.DamageTypeIcon)
+            .Concat(wikiReference.Resistances.Select(
+                item => item.DamageTypeIcon))
+            .Append(wikiReference.AuthorFactionIcon)
+            .Distinct(StringComparer.Ordinal);
+
+        Assert(
+            imagePaths.All(path =>
+                path.StartsWith(
+                    $"pack://application:,,,/{desktopAssembly.GetName().Name};component/",
+                    StringComparison.Ordinal) &&
+                packagedResources.Contains(PackResourceKey(path))),
+            "Every Wiki image URI resolves to a packaged WPF resource");
+    }
+    var heavyKineticResistance = wikiReference.Resistances.Single(item =>
+        item.WikiUri.AbsolutePath.EndsWith(
+            "/Heavy_Kinetic",
+            StringComparison.Ordinal));
     Assert(
-        wikiReference.Tanks.Count == 37,
-        "Wiki tank catalog");
+        heavyKineticResistance.UnarmouredSortValue == 0.60 &&
+        heavyKineticResistance.LightArmourSortValue == 0.15 &&
+        heavyKineticResistance.HeavyArmourSortValue == 0.01,
+        "Wiki compares all three vehicle resistance profiles");
+    Assert(
+        wikiReference.Tanks.Count == 61,
+        "Wiki armoured vehicle catalog");
+    var javelinWikiRow = wikiReference.Tanks.Single(item =>
+        item.Name == "HH-a “Javelin”");
+    Assert(
+        javelinWikiRow.Weapons.Contains(
+            "Lamentum mm.IV",
+            StringComparison.Ordinal) &&
+        javelinWikiRow.Weapons.Contains(
+            "Mounted Fissura gd.I",
+            StringComparison.Ordinal) &&
+        javelinWikiRow.MinimumWeaponRangeSortValue == 0 &&
+        javelinWikiRow.MaximumWeaponRangeSortValue == 0,
+        "Wiki exposes an empty tripod mount and its compatible weapons");
     Assert(
         wikiReference.Ammunition.All(item =>
             item.WikiUri.Scheme == Uri.UriSchemeHttps &&
@@ -136,6 +193,7 @@ try
     Assert(
         silverhandWikiRow.MinimumWeaponRangeSortValue == 35 &&
         silverhandWikiRow.MaximumWeaponRangeSortValue == 40 &&
+        silverhandWikiRow.Resistance == "Heavy Armour" &&
         silverhandWikiRow.WeaponRange.Contains("35", StringComparison.Ordinal) &&
         silverhandWikiRow.WeaponRange.Contains("40", StringComparison.Ordinal),
         "Wiki tank range exposes minimum and maximum weapon sort values");
@@ -143,20 +201,36 @@ try
         wikiReference.Tanks
             .OrderBy(item => item.ArmourSortValue)
             .First()
-            .ArmourSortValue == 6500 &&
+            .ArmourSortValue == 2100 &&
         wikiReference.Tanks
             .OrderByDescending(item => item.ArmourSortValue)
             .First()
             .ArmourSortValue == 17650,
         "Wiki tank armour uses numeric sort values");
     Assert(
-        wikiReference.Sources.Count == 9,
+        wikiReference.Sources.Count == 10 &&
+        wikiReference.Sources.Any(item =>
+            item.Uri.AbsolutePath.EndsWith(
+                "/Mounted_Weapons",
+                StringComparison.Ordinal)),
         "Wiki source catalog");
     Assert(
         wikiReference.Ammunition.Single(item =>
             item.Name == "Tremola Grenade GPb-1").MassOpponentAllowed == "否",
         "Wiki exposes Tremola mass-opponent restriction");
     var lab = wikiReference.Lab;
+    Assert(
+        lab.TargetTanks.Count == 61 &&
+        lab.AttackerTanks.Count == 56,
+        "Lab includes AFVs with fixed weapons as explicit shot sources");
+    lab.SelectedTargetTank = lab.TargetTanks.Single(item =>
+        item.Name == "T12 “Actaeon” Tankette");
+    Assert(
+        lab.SelectedTargetTank.ResistanceType ==
+        VehicleResistanceType.HeavyArmour,
+        "Lab can select an early armoured fighting vehicle target");
+    lab.SelectedTargetTank = lab.TargetTanks.Single(item =>
+        item.Name == "Silverhand - Mk. IV");
     var front = AttackDirectionGeometry.Calculate(0);
     var side = AttackDirectionGeometry.Calculate(90);
     var obliqueSide = AttackDirectionGeometry.Calculate(60);
@@ -212,9 +286,17 @@ try
     lab.DistanceMetres = 30;
     Assert(
         lab.AttackerWeaponRows.Count ==
-        lab.SelectedAttackerTank.Weapons.Count &&
+        lab.SelectedAttackerTank.InstalledWeapons.Count &&
         lab.IsShotInWeaponRange,
         "Lab exposes attacker weapons and live range state");
+    lab.SelectedAttackerTank = lab.AttackerTanks.Single(item =>
+        item.Name == "Niska Mk. II Blinder");
+    Assert(
+        lab.AttackerWeaponRows.Count == 1 &&
+        lab.AttackerWeaponRows.Single().Ammunition.Contains(
+            "68mm",
+            StringComparison.Ordinal),
+        "Lab exposes fixed early-AFV weapons as shot sources");
     lab.SelectedSourceMode = lab.SourceModes.Single(
         mode => mode.Code == "fieldWeapon");
     lab.SelectedFieldWeapon = lab.FieldWeapons.Single(
@@ -230,7 +312,10 @@ try
         lab.ExpectedDamagePerMinuteDisplay != "—" &&
         lab.ExpectedTimeToDestroyDisplay is not "—" and not "∞",
         "Lab calculates field weapon DPM and expected destruction time");
-    Assert(viewModel.VehicleFilters.Count == 3, "Vehicle filter count");
+    Assert(viewModel.VehicleFilters.Count == 4, "Duel vehicle filter count");
+    Assert(
+        viewModel.MassVehicleFilters.Count == 4,
+        "Mass vehicle filter count");
     viewModel.SelectedVehicleFilter = viewModel.VehicleFilters.Single(
         filter => filter.Code == VehicleFilterCodes.BattleAndSuperTanks);
     Assert(
@@ -268,11 +353,57 @@ try
         viewModel.Results.All(result => result.Scenario.Contains('装')),
         "Simulation result scenarios use Chinese");
 
+    viewModel.SelectedVehicleFilter = viewModel.VehicleFilters.Single(
+        filter =>
+            filter.Code ==
+            VehicleFilterCodes.ArmouredFightingVehicles);
+    Assert(
+        viewModel.WardenTanks.Count == 12 &&
+        viewModel.ColonialTanks.Count == 12 &&
+        viewModel.WardenTanks
+            .Concat(viewModel.ColonialTanks)
+            .All(vehicle =>
+                vehicle is ArmouredFightingVehicleProfile),
+        "AFV duel filter");
+    viewModel.SelectedWarden = viewModel.WardenTanks.Single(vehicle =>
+        vehicle.CommonName.Contains(
+            "Niska Mk. I Gun",
+            StringComparison.Ordinal));
+    viewModel.SelectedColonial = viewModel.ColonialTanks.Single(vehicle =>
+        vehicle.CommonName.Contains(
+            "Gemini",
+            StringComparison.Ordinal));
+    viewModel.SelectedIterations = 10;
+    await viewModel.RunAsync();
+    Assert(
+        viewModel.WardenWeapons.Count == 0 &&
+        viewModel.ColonialWeapons.Count > 0 &&
+        viewModel.Results.Count == 4 &&
+        viewModel.Results.All(result => result.AverageShots > 0),
+        "Unarmed AFV can duel an armed AFV");
+    viewModel.SelectedWarden = viewModel.WardenTanks.Single(vehicle =>
+        vehicle.CommonName == "O'Brien V.190 Knave");
+    viewModel.SelectedColonial = viewModel.ColonialTanks.Single(vehicle =>
+        vehicle.CommonName.Contains(
+            "Acheron",
+            StringComparison.Ordinal));
+    viewModel.DistanceMetres = 30;
+    Assert(
+        viewModel.HasDuelRangeAdjustment &&
+        viewModel.DuelRangeAdjustmentText.Contains("30", StringComparison.Ordinal) &&
+        viewModel.DuelRangeAdjustmentText.Contains("28", StringComparison.Ordinal),
+        "Duel UI warns when the selected distance exceeds weapon range");
+    await viewModel.RunAsync();
+    Assert(
+        viewModel.Results.Count == 4,
+        "Short-range warning does not block the duel calculation");
+
     viewModel.SelectedResearchMode = viewModel.ResearchModes.Single(
         mode => mode.Code == ResearchModeCodes.MassComparison);
     viewModel.SelectedMassFaction = viewModel.MassFactions.Single(
         faction => faction.Code == FactionCodes.Warden);
-    viewModel.SelectedMassVehicleFilter = viewModel.VehicleFilters.Single(
+    viewModel.SelectedMassVehicleFilter =
+        viewModel.MassVehicleFilters.Single(
         filter => filter.Code == VehicleFilterCodes.BattleAndSuperTanks);
     viewModel.SelectedMassTank = viewModel.MassSubjectTanks.Single(
         tank => tank.CommonName == "Silverhand");
@@ -313,6 +444,84 @@ try
         restartedMassMode.SelectedMassTank?.CommonName == "Silverhand",
         "Mass subject tank restored after restart");
 
+    viewModel.SelectedIterations = 10;
+    viewModel.SelectedMassVehicleFilter =
+        viewModel.MassVehicleFilters.Single(
+            filter =>
+                filter.Code ==
+                VehicleFilterCodes.ArmouredFightingVehicles);
+    Assert(
+        viewModel.MassOpponentsUseAllWeapons,
+        "AFV mass roster enables every fixed weapon");
+    Assert(
+        viewModel.MassSubjectTanks.Count == 32 &&
+        viewModel.MassSubjectTanks.Count(vehicle =>
+            vehicle is ArmouredFightingVehicleProfile) == 12,
+        "AFVs are available as mass-comparison subjects");
+    viewModel.SelectedMassTank = viewModel.MassSubjectTanks.Single(vehicle =>
+        vehicle.CommonName == "O'Brien V.190 Knave");
+    Assert(
+        viewModel.HasMassRangeAdjustment &&
+        viewModel.MassRangeAdjustmentText.Contains("30", StringComparison.Ordinal) &&
+        viewModel.MassRangeAdjustmentText.Contains("28", StringComparison.Ordinal),
+        "Mass UI warns when the selected vehicle cannot reach the start distance");
+    await viewModel.RunMassAsync();
+    Assert(
+        viewModel.MassResults.Count == 12,
+        "Mass AFV opponent count");
+    Assert(
+        viewModel.MassResults.All(result =>
+            result.Opponent is ArmouredFightingVehicleProfile),
+        "Mass AFV filter contains only armoured fighting vehicles");
+    Assert(
+        viewModel.MassResults.Any(result =>
+            result.Opponent.CommonName.Contains(
+                "Javelin",
+                StringComparison.Ordinal) &&
+            result.Opponent.InstalledWeapons.Count == 0),
+        "Empty tripod carrier remains unarmed in mass simulation");
+    var xiphosResult = viewModel.MassResults.Single(result =>
+        result.Opponent.CommonName.Contains(
+            "Xiphos",
+            StringComparison.Ordinal));
+    var javelinResult = viewModel.MassResults.Single(result =>
+        result.Opponent.CommonName.Contains(
+            "Javelin",
+            StringComparison.Ordinal));
+    var doruResult = viewModel.MassResults.Single(result =>
+        result.Opponent.CommonName.Contains(
+            "Doru",
+            StringComparison.Ordinal));
+    var acheronResult = viewModel.MassResults.Single(result =>
+        result.Opponent.CommonName.Contains(
+            "Acheron",
+            StringComparison.Ordinal));
+    Assert(
+        xiphosResult.Scenarios.Average(result => result.AverageShots) >
+        javelinResult.Scenarios.Average(result => result.AverageShots),
+        "AFV machine-gun fire is included in mass simulation");
+    Assert(
+        doruResult.Scenarios.All(result =>
+            result.SubjectWinPercent == 100 &&
+            result.TimeoutPercent == 0),
+        "Knave closes to 28 m and defeats Doru in every armour scenario");
+    Assert(
+        acheronResult.Scenarios.All(result =>
+            result.SubjectWinPercent == 100 &&
+            result.TimeoutPercent == 0),
+        "Knave keeps firing after its opening grenade against unarmed Acheron");
+    var restartedAfvMode = new MainWindowViewModel(simulationStore);
+    Assert(
+        restartedAfvMode.SelectedMassVehicleFilter.Code ==
+        VehicleFilterCodes.ArmouredFightingVehicles,
+        "AFV mass filter restored after restart");
+    Assert(
+        restartedAfvMode.SelectedVehicleFilter.Code ==
+        VehicleFilterCodes.ArmouredFightingVehicles &&
+        restartedAfvMode.SelectedMassTank?.CommonName ==
+        "O'Brien V.190 Knave",
+        "AFV duel filter and AFV mass subject restored after restart");
+
     Console.WriteLine("PASS  Four default armour scenarios");
     Console.WriteLine("PASS  Desktop settings JSON round trip");
     Console.WriteLine("PASS  English and Chinese runtime localization");
@@ -324,9 +533,9 @@ try
     Console.WriteLine("PASS  Interactive penetration laboratory");
     Console.WriteLine("PASS  Field weapon DPM and destruction-time laboratory");
     Console.WriteLine("PASS  Vehicle roster filter persistence");
-    Console.WriteLine("PASS  Three vehicle roster filters");
+    Console.WriteLine("PASS  Four duel and mass vehicle roster filters");
     Console.WriteLine("PASS  UI simulation runs all four scenarios");
-    Console.WriteLine("PASS  Mass comparison runs and persists independently");
+    Console.WriteLine("PASS  Mass comparison and AFV roster persist independently");
     Console.WriteLine();
     Console.WriteLine("14/14 checks passed.");
     return 0;
@@ -337,6 +546,22 @@ finally
     {
         Directory.Delete(temporaryDirectory, recursive: true);
     }
+}
+
+static string PackResourceKey(string packUri)
+{
+    const string componentMarker = ";component/";
+    var markerIndex = packUri.IndexOf(
+        componentMarker,
+        StringComparison.OrdinalIgnoreCase);
+    if (markerIndex < 0)
+    {
+        throw new InvalidOperationException(
+            $"Invalid WPF component resource URI: {packUri}");
+    }
+
+    return Uri.UnescapeDataString(
+        packUri[(markerIndex + componentMarker.Length)..]);
 }
 
 static void Assert(bool condition, string message)

@@ -97,7 +97,8 @@ public sealed class DesktopSettingsStore
             LocalizationService.IsSupported(settings.LanguageCode)
                 ? settings.LanguageCode
                 : DesktopSettings.Defaults.LanguageCode,
-            VehicleFilterCodes.IsSupported(settings.VehicleFilterCode)
+            VehicleFilterCodes.IsTankRosterSupported(
+                settings.VehicleFilterCode)
                 ? settings.VehicleFilterCode
                 : DesktopSettings.Defaults.VehicleFilterCode,
             ResearchModeCodes.IsSupported(settings.ResearchModeCode)
