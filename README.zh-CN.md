@@ -25,7 +25,7 @@
 
 > [!IMPORTANT]
 > 本项目是非官方社区工具，与 Siege Camp 无隶属或赞助关系。载具目录已纳入
-> **1.68** 测试分支公告中的平衡改动。[数据与计时假设](docs/ARCHITECTURE.md#update-168-data)。
+> **1.68** 正式版的平衡改动。[数据与计时假设](docs/ARCHITECTURE.md#update-168-data)。
 
 ## 主要功能
 

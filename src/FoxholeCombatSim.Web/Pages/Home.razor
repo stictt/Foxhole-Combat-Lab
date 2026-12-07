@@ -456,7 +456,7 @@
         140 + Math.Min(1.38, _airBlastOffset / attack.MaximumBlastRadiusMetres) * 115;
 
     private RenderFragment ReferenceView() => @<div class="content">
-        <section class="panel hero"><div><div class="eyebrow">FOXHOLE // @L("СПРАВОЧНИК ТАНКОВОГО БОЯ", "ARMOURED COMBAT REFERENCE", "装甲战斗参考")</div><h1>@L("Механики и данные в одном месте", "Mechanics and data in one place", "机制与数据一站式查看")</h1><div class="hero-note">@L($"Данные {GameData.Version} по вики и заметкам devbranch. Тайминги 68-мм пушки Silverhand предварительные.", $"Data {GameData.Version} from Wiki and dev branch notes. Silverhand's 68mm timings are provisional.", $"{GameData.Version} 数据来自 Wiki 和测试分支公告。Silverhand 的 68mm 火炮计时为暂定值。")</div></div></section>
+        <section class="panel hero"><div><div class="eyebrow">FOXHOLE // @L("СПРАВОЧНИК ТАНКОВОГО БОЯ", "ARMOURED COMBAT REFERENCE", "装甲战斗参考")</div><h1>@L("Механики и данные в одном месте", "Mechanics and data in one place", "机制与数据一站式查看")</h1><div class="hero-note">@L($"Данные {GameData.Version} по Wiki, официальному патчноуту и файлам игры.", $"Data {GameData.Version} from the Wiki, official release notes and game files.", $"{GameData.Version} 数据来自 Wiki、正式更新公告和游戏文件。")</div></div></section>
         <nav class="tabs">
             @ReferenceTab("overview", L("ОСНОВЫ", "OVERVIEW", "基础"))
             @ReferenceTab("penetration", L("ПРОБИТИЕ", "PENETRATION", "穿透"))
@@ -667,7 +667,7 @@
     private RenderFragment SourcesReference() => @<div class="reference-stack">
         <section class="panel reference-intro"><h2>@L("Первоисточники и проверка данных", "Primary sources and verification", "主要来源与数据核对")</h2><p>@L("Числовые таблицы строятся из текущего каталога симулятора. Игровые правила сверены с Official Foxhole Wiki; ссылки открываются в новой вкладке.", "Numeric tables are generated from the simulator catalogue. Game rules are checked against the Official Foxhole Wiki; links open in a new tab.", "数值表格由模拟器目录生成。游戏规则依据 Foxhole 官方 Wiki 核对；链接会在新标签页打开。")</p></section>
         <section class="source-grid">
-            @SourceCard("Engines of War", "https://www.foxholegame.com/post/update-68-dev-branch-released", L("Изменения баланса и экипажа в 1.68.", "1.68 vehicle balance and crew changes.", "1.68 载具平衡及乘员改动。"))
+            @SourceCard("Engines of War", "https://www.foxholegame.com/post/update-68-release-notes", L("Изменения баланса и экипажа в 1.68.", "1.68 vehicle balance and crew changes.", "1.68 载具平衡及乘员改动。"))
             @SourceCard("White Ember Bomblet", "https://foxhole.wiki.gg/wiki/White_Ember_Bomblet", L("Боеприпас Manticore Mortar. Урон облака и его длительность пока не моделируются.", "Manticore Mortar ammunition. Cloud damage and duration are not modelled yet.", "Manticore Mortar 弹药。暂未模拟烟云伤害和持续时间。"))
             @SourceCard("Tank Armour", "https://foxhole.wiki.gg/wiki/Tank_Armour", L("Целостность брони, рикошеты и износ.", "Armour integrity, deflection, and wear.", "装甲完整度、跳弹与磨损。"))
             @SourceCard("Vehicle Penetration Chance", "https://foxhole.wiki.gg/wiki/Vehicle_Penetration_Chance", L("Шансы, дистанция и углы.", "Chances, range, and angles.", "概率、距离与角度。"))

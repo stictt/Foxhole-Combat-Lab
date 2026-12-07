@@ -208,6 +208,8 @@ try
         silverhandWikiRow.WeaponRange.Contains("35", StringComparison.Ordinal) &&
         silverhandWikiRow.WeaponRange.Contains("40", StringComparison.Ordinal),
         "Wiki tank range exposes minimum and maximum weapon sort values");
+    Assert(wikiReference.Tanks.Single(item => item.Name == "85K-a “Spatha”").ArmourSortValue == 13550,
+        "Wiki shows the Spatha's 1.68 release armour");
     Assert(
         wikiReference.Tanks
             .Where(item => !double.IsNaN(item.ArmourSortValue))
@@ -222,7 +224,7 @@ try
     Assert(
         wikiReference.Sources.Count == 12 &&
         wikiReference.Sources.Any(item =>
-            item.Uri.AbsolutePath.EndsWith("/update-68-dev-branch-released", StringComparison.Ordinal)) &&
+            item.Uri.AbsolutePath.EndsWith("/update-68-release-notes", StringComparison.Ordinal)) &&
         wikiReference.Sources.Any(item =>
             item.Uri.AbsolutePath.EndsWith(
                 "/Mounted_Weapons",
@@ -317,6 +319,16 @@ try
         lab.SelectedAttackerTank.InstalledWeapons.Count &&
         lab.IsShotInWeaponRange,
         "Lab exposes attacker weapons and live range state");
+    lab.SelectedTargetTank = lab.TargetTanks.Single(item => item.Name == "85K-a “Spatha”");
+    lab.TargetArmourPercent = 100;
+    lab.SelectedAttackerTank = lab.AttackerTanks.Single(item => item.Name == "Silverhand - Mk. IV");
+    lab.SelectedAttackerWeapon = lab.AttackerWeaponOptions.Single(
+        option => option.Ammunition == AmmunitionCatalog.SixtyEightMillimetre);
+    Assert(
+        lab.TargetArmourHitPoints == 13550 &&
+        lab.SustainedRateDisplay == LocalizationService.Format("WikiLabRoundsPerMinute", "15") &&
+        lab.RawDamagePerMinuteDisplay == "9000",
+        "Lab calculates Silverhand hull-gun cadence against the Spatha's release armour");
     lab.SelectedAttackerTank = lab.AttackerTanks.Single(item =>
         item.Name == "Niska Mk. II Blinder");
     Assert(
@@ -370,8 +382,14 @@ try
         VehicleFilterCodes.AllVehicles,
         "Vehicle filter selection persisted");
 
+    viewModel.SelectedWarden = viewModel.WardenTanks.Single(tank => tank.CommonName == "Silverhand");
+    viewModel.SelectedColonial = viewModel.ColonialTanks.Single(tank => tank.CommonName == "Spatha");
     await viewModel.RunAsync();
     Assert(viewModel.Results.Count == 4, "UI simulation scenario count");
+    Assert(viewModel.Results.All(result => result.Iterations == 1_000 &&
+        result.AverageShots > 0 &&
+        result.WardenWins + result.ColonialWins + result.MutualDestructions + result.Timeouts == result.Iterations),
+        "Silverhand versus Spatha reports every simulated duel");
     Assert(
         viewModel.Results.Any(result =>
             result.WardenArmourPercent == 60 &&

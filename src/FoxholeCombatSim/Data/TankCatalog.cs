@@ -132,10 +132,10 @@ public static partial class TankCatalog
                     AmmunitionCatalog.SixtyEightMillimetre,
                     range: 35,
                     magazine: 2,
-                    // The 1.68 notes confirm the two-round reload. Timings are carried over from 1.67.
-                    reload: 4.5,
-                    firingCycle: 2,
-                    fireRate: 120d / (4.5 + 2 * 2),
+                    // Release 1: the hull mount reloads both rounds in one action.
+                    reload: 5,
+                    firingCycle: 1.5,
+                    fireRate: 15,
                     reserve: 35)
             ],
             verifiedOn: Update68NotesDate);
@@ -250,8 +250,7 @@ public static partial class TankCatalog
             faction: Faction.Colonial,
             tankClass: TankClass.AssaultTank,
             health: 3650,
-            // Siege Camp gives an approximate +27% over the previous 10,500.
-            armour: 13300,
+            armour: 13550,
             minimumPenetrationPercent: 33,
             maximumPenetrationPercent: 67,
             tracksDisableChance: 0.25,

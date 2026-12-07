@@ -32,7 +32,7 @@ combat assumptions explicit, repeatable, and easy to compare.
 > [!IMPORTANT]
 > This is an unofficial community project. It is not affiliated with or
 > endorsed by Siege Camp. The catalogue incorporates the published **1.68**
-> dev branch balance changes. [Data and timing assumptions](docs/ARCHITECTURE.md#update-168-data).
+> release balance changes. [Data and timing assumptions](docs/ARCHITECTURE.md#update-168-data).
 
 ## See it in action
 

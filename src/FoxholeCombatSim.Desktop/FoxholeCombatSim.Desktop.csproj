@@ -10,7 +10,7 @@
     <Product>Foxhole Combat Lab</Product>
     <Description>Armoured combat research simulator for Foxhole.</Description>
     <Authors>Полевой Врач</Authors>
-    <VersionPrefix>0.3.0</VersionPrefix>
+    <VersionPrefix>0.4.0</VersionPrefix>
   </PropertyGroup>
 
   <ItemGroup>

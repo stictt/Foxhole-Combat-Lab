@@ -928,7 +928,7 @@ void TestTankCatalogCompleteness()
         ["Silverhand Lordscar - Mk. X"] = (3100, 14500, 28, 67),
         ["90T-v “Nemesis”"] = (3650, 10500, 33, 67),
         ["85K-b “Falchion”"] = (3650, 12725, 33, 67),
-        ["85K-a “Spatha”"] = (3650, 13300, 33, 67),
+        ["85K-a “Spatha”"] = (3650, 13550, 33, 67),
         ["85V-g “Talos”"] = (4000, 13550, 33, 67),
         ["86K-a “Bardiche”"] = (4000, 15650, 23, 67),
         ["86K-c “Ranseur”"] = (4000, 15650, 23, 67),
@@ -1727,14 +1727,17 @@ void TestSilverhandFullMagazineReload()
 {
     var cannon = TankCatalog.SilverhandMkIV.Weapons[1];
     var timeline = MagazineWeaponController.Advance(
-        cannon, WeaponRuntimeState.FullyLoaded(cannon), tickSeconds: 11, shouldFire: true);
+        cannon, WeaponRuntimeState.FullyLoaded(cannon), tickSeconds: 10, shouldFire: true);
 
-    AssertSequence([0, 2, 8.5, 10.5], timeline.Shots.Select(shot => shot.OffsetSeconds).ToArray());
+    AssertSequence([0, 1.5, 8, 9.5], timeline.Shots.Select(shot => shot.OffsetSeconds).ToArray());
+    var reloadStart = timeline.Events.Single(item => item.Type == WeaponTimelineEventType.ReloadStarted);
+    AssertApproximately(3, reloadStart.OffsetSeconds);
     var reload = timeline.Events.Single(item => item.Type == WeaponTimelineEventType.MagazineLoaded);
-    AssertApproximately(8.5, reload.OffsetSeconds);
+    AssertApproximately(8, reload.OffsetSeconds);
     AssertEqual(2, reload.RoundsInMagazine);
     AssertEqual(33, reload.RoundsInReserve);
-    AssertApproximately(8.5, WeaponEffectivenessCalculator.TimeToFireExpectedShots(cannon, 3));
+    AssertApproximately(15, WeaponEffectivenessCalculator.SustainedRoundsPerMinute(cannon));
+    AssertApproximately(8, WeaponEffectivenessCalculator.TimeToFireExpectedShots(cannon, 3));
 }
 
 void TestLoaderCannonCadence()

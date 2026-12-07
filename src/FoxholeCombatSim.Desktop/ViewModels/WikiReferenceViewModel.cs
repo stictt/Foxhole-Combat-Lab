@@ -40,7 +40,7 @@ public sealed class WikiReferenceViewModel
             Source(
                 "WikiSourceEnginesOfWar",
                 "WikiSourceEnginesOfWarDescription",
-                "https://www.foxholegame.com/post/update-68-dev-branch-released"),
+                "https://www.foxholegame.com/post/update-68-release-notes"),
             Source(
                 "WikiSourceWhiteEmber",
                 "WikiSourceWhiteEmberDescription",
