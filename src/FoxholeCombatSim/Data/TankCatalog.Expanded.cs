@@ -69,13 +69,10 @@ public static partial class TankCatalog
             repair: Repair(6250, 230),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "94.5mm Cannon",
                     AmmunitionCatalog.NinetyFourPointFiveMillimetre,
                     range: 40,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 2,
                     fireRate: 10,
                     reserve: 12)
             ],
@@ -101,13 +98,10 @@ public static partial class TankCatalog
             repair: Repair(6250, 200),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "75mm Cannon",
                     AmmunitionCatalog.SeventyFiveMillimetre,
                     range: 35,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 0,
                     fireRate: 10,
                     reserve: 15),
                 Weapon(
@@ -145,13 +139,10 @@ public static partial class TankCatalog
             repair: Repair(6250, 200),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "150mm Heavy Artillery Cannon",
                     AmmunitionCatalog.OneHundredFiftyMillimetre,
                     range: 250,
-                    magazine: 1,
-                    reload: 3,
-                    firingCycle: 3,
                     fireRate: 20,
                     reserve: 3,
                     minimumRange: 120)
@@ -423,10 +414,12 @@ public static partial class TankCatalog
                     reload: 6,
                     firingCycle: 0.2,
                     fireRate: 19,
-                    reserve: 20,
-                    reloadIsPerRound: true)
+                    // The two engineers load the barrels in parallel. Treat their
+                    // reloads as one magazine refill to preserve the two-shot burst.
+                    reserve: 20)
             ],
-            catalogTags: VehicleCatalogTag.BattleOrSuperTank);
+            catalogTags: VehicleCatalogTag.BattleOrSuperTank,
+            disableThresholdPercent: 0.50);
 
     public static TankProfile FloodJuggernautMkVII { get; } =
         CreateTank(
@@ -448,13 +441,10 @@ public static partial class TankCatalog
             repair: Repair(5100, 220),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "75mm Cannon",
                     AmmunitionCatalog.SeventyFiveMillimetre,
                     range: 35,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 0,
                     fireRate: 10,
                     reserve: 15),
                 MachineGun(
@@ -489,13 +479,10 @@ public static partial class TankCatalog
             repair: Repair(5100, 220),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "75mm Cannon",
                     AmmunitionCatalog.SeventyFiveMillimetre,
                     range: 35,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 0,
                     fireRate: 10,
                     reserve: 15),
                 MachineGun(
@@ -531,13 +518,10 @@ public static partial class TankCatalog
             repair: Repair(4800, 220),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "150mm Heavy Artillery Cannon",
                     AmmunitionCatalog.OneHundredFiftyMillimetre,
                     range: 250,
-                    magazine: 1,
-                    reload: 3,
-                    firingCycle: 3,
                     fireRate: 20,
                     reserve: 3,
                     minimumRange: 120)
@@ -831,13 +815,10 @@ public static partial class TankCatalog
             repair: Repair(12000, 235),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "94.5mm Cannon",
                     AmmunitionCatalog.NinetyFourPointFiveMillimetre,
                     range: 40,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 2,
                     fireRate: 10,
                     reserve: 18,
                     damageMultiplier: 1.25),
@@ -876,7 +857,8 @@ public static partial class TankCatalog
                     reserve: 30,
                     reloadIsPerRound: true)
             ],
-            catalogTags: VehicleCatalogTag.BattleOrSuperTank);
+            catalogTags: VehicleCatalogTag.BattleOrSuperTank,
+            disableThresholdPercent: 0.50);
 
     private static RepairProfile Repair(double health, int materials) =>
         new(materials, health / materials);

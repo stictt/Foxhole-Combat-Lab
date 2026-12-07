@@ -57,6 +57,7 @@ a { color: var(--gold); }
 .workspace { width: min(1760px, 100%); margin: 0 auto; padding: 20px; flex: 1; }
 .two-column { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .sidebar-stack { display: grid; gap: 12px; position: sticky; top: 106px; max-height: calc(100vh - 126px); overflow: auto; padding-right: 4px; }
+.simulation-inputs { display: grid; gap: 12px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .panel { background: rgba(20, 27, 24, .96); border: 1px solid var(--line); border-radius: 9px; padding: 16px; }
 .panel h2, .panel h3 { margin: 0; }
 .section-title { color: var(--gold); font-size: 12px; text-transform: uppercase; letter-spacing: .35px; margin-bottom: 14px; }
@@ -163,6 +164,7 @@ button:disabled { opacity: .55; cursor: progress; }
 .chance-track { grid-column:1 / -1; height:7px; border-radius:4px; background:#0d1210; overflow:hidden; }
 .chance-track i { display:block; height:100%; background:linear-gradient(90deg,var(--gold-dark),var(--gold)); transition:width .12s linear; }
 .lab-breakdown { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.air-blast-diagram { display:block; width:min(100%, 340px); margin:auto; }
 .lab-breakdown > div { border-right:1px solid var(--line); padding-right:8px; }
 .lab-breakdown > div:last-child { border-right:0; }
 .lab-breakdown span { color:var(--muted); display:block; font-size:10px; }

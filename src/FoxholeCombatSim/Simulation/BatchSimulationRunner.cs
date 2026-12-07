@@ -71,7 +71,8 @@ public static class BatchSimulationRunner
                 FirstAngleBonusPercent: angleBonus,
                 SecondAngleBonusPercent: angleBonus,
                 GrantLongerRangeOpeningShot: stage.GrantLongerRangeOpeningShot,
-                CaptureTimeline: false));
+                CaptureTimeline: false,
+                EncounterStartDistanceMetres: stage.CombatDistanceMetres));
 
             durationSum += duel.DurationSeconds;
             shotsSum += duel.TotalShotsFired;

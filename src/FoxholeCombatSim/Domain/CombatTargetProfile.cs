@@ -20,6 +20,10 @@ public interface ICombatTargetProfile
 
     bool HasTankArmour => TankArmour is not null;
 
+    bool HasUnquantifiedTankArmour => false;
+
+    double? IntactArmourPenetrationChancePercent => null;
+
     VehicleResistanceType ResistanceType => Resistances.Type;
 
     double DisabledBelowHealth =>

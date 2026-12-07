@@ -4,12 +4,11 @@ namespace FoxholeCombatSim.Data;
 
 /// <summary>
 /// Every current non-tank Armoured Fighting Vehicle from the official
-/// Land Vehicles page for Foxhole 1.65. The base profiles preserve empty
+/// Land Vehicles page. The base profiles preserve empty
 /// detachable tripod mounts instead of assuming a mounted weapon.
 /// </summary>
 public static class ArmouredFightingVehicleCatalog
 {
-    private const string GameVersion = "1.65";
     private static readonly DateOnly VerificationDate = new(2026, 7, 28);
 
     private static readonly IReadOnlyList<string> TripodWeapons =
@@ -192,7 +191,7 @@ public static class ArmouredFightingVehicleCatalog
             "AB-11 “Doru”",
             Faction.Colonial,
             ArmouredFightingVehicleClass.LandingApc,
-            health: 2000,
+            health: 1000,
             armour: 5450,
             minimumPenetrationPercent: 55,
             maximumPenetrationPercent: 90,
@@ -224,7 +223,7 @@ public static class ArmouredFightingVehicleCatalog
             "AB-8 “Acheron”",
             Faction.Colonial,
             ArmouredFightingVehicleClass.LandingApc,
-            health: 2000,
+            health: 1000,
             armour: 5450,
             minimumPenetrationPercent: 55,
             maximumPenetrationPercent: 90,
@@ -711,7 +710,7 @@ public static class ArmouredFightingVehicleCatalog
             "Mulloy LPC",
             Faction.Warden,
             ArmouredFightingVehicleClass.LandingApc,
-            health: 2000,
+            health: 1000,
             armour: 5450,
             minimumPenetrationPercent: 55,
             maximumPenetrationPercent: 90,
@@ -767,7 +766,7 @@ public static class ArmouredFightingVehicleCatalog
         var repairCost = (int)Math.Ceiling(health / healthPerHammerHit);
         var profile = new ArmouredFightingVehicleProfile(
             Name: name,
-            GameVersion: GameVersion,
+            GameVersion: GameData.Version,
             VerifiedOn: VerificationDate,
             Source: WikiPage(name),
             Faction: faction,

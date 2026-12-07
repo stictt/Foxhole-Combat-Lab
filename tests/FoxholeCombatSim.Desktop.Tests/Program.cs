@@ -85,11 +85,22 @@ try
     Assert(
         LocalizationService.Get("RunSimulation") == "RUN SIMULATION",
         "English localization");
+    Assert(
+        LocalizationService.Get("WikiLabShotsLegend").Contains("armour wear after each penetration", StringComparison.Ordinal),
+        "English lab explains wear in the shot estimate");
+    viewModel.SelectedLanguage = viewModel.Languages.Single(
+        language => language.Code == "ru");
+    Assert(
+        LocalizationService.Get("WikiLabShotsLegend").Contains("износа брони после каждого пробития", StringComparison.Ordinal),
+        "Russian lab explains wear in the shot estimate");
     viewModel.SelectedLanguage = viewModel.Languages.Single(
         language => language.Code == "zh-Hans");
     Assert(
         LocalizationService.Get("RunSimulation") == "开始模拟",
         "Chinese localization");
+    Assert(
+        LocalizationService.Get("WikiLabShotsLegend").Contains("每次穿透后的装甲磨损", StringComparison.Ordinal),
+        "Chinese lab explains wear in the shot estimate");
     Assert(
         simulationStore.Load().LanguageCode == "zh-Hans",
         "Language selection persisted");
@@ -103,17 +114,17 @@ try
         "Wiki authors localization");
     var wikiReference = new WikiReferenceViewModel();
     Assert(
-        wikiReference.Ammunition.Count == 28,
+        wikiReference.Ammunition.Count == 35,
         "Wiki ammunition catalog");
     Assert(
-        wikiReference.Resistances.Count == 12,
+        wikiReference.Resistances.Count == 13,
         "Wiki resistance catalog");
     Assert(
         wikiReference.Resistances
             .Select(item => item.DamageTypeIcon)
             .Distinct(StringComparer.Ordinal)
             .Count() == 12,
-        "Wiki damage types expose distinct icon resources");
+        "Wiki damage types use twelve icon resources; both HE types share an icon");
     var desktopAssembly = typeof(WikiReferenceViewModel).Assembly;
     var generatedResourcesName = desktopAssembly
         .GetManifestResourceNames()
@@ -157,7 +168,7 @@ try
         heavyKineticResistance.HeavyArmourSortValue == 0.01,
         "Wiki compares all three vehicle resistance profiles");
     Assert(
-        wikiReference.Tanks.Count == 61,
+        wikiReference.Tanks.Count == 66,
         "Wiki armoured vehicle catalog");
     var javelinWikiRow = wikiReference.Tanks.Single(item =>
         item.Name == "HH-a “Javelin”");
@@ -199,6 +210,7 @@ try
         "Wiki tank range exposes minimum and maximum weapon sort values");
     Assert(
         wikiReference.Tanks
+            .Where(item => !double.IsNaN(item.ArmourSortValue))
             .OrderBy(item => item.ArmourSortValue)
             .First()
             .ArmourSortValue == 2100 &&
@@ -208,7 +220,9 @@ try
             .ArmourSortValue == 17650,
         "Wiki tank armour uses numeric sort values");
     Assert(
-        wikiReference.Sources.Count == 10 &&
+        wikiReference.Sources.Count == 12 &&
+        wikiReference.Sources.Any(item =>
+            item.Uri.AbsolutePath.EndsWith("/update-68-dev-branch-released", StringComparison.Ordinal)) &&
         wikiReference.Sources.Any(item =>
             item.Uri.AbsolutePath.EndsWith(
                 "/Mounted_Weapons",
@@ -220,9 +234,23 @@ try
         "Wiki exposes Tremola mass-opponent restriction");
     var lab = wikiReference.Lab;
     Assert(
-        lab.TargetTanks.Count == 61 &&
+        lab.TargetTanks.Count == 101 &&
         lab.AttackerTanks.Count == 56,
         "Lab includes AFVs with fixed weapons as explicit shot sources");
+    lab.SelectedTargetTank = lab.TargetTanks.Single(item => item.Name == "Kb-12 “Oracle”");
+    lab.SelectedAmmunition = AmmunitionCatalog.BoltOfZeus;
+    Assert(
+        !lab.HasTargetArmour &&
+        lab.TargetArmourHitPoints == 0 &&
+        lab.FinalPenetrationChancePercent == 100 &&
+        lab.DamageAfterResistanceDisplay == "1000",
+        "Lab calculates Bolt of Zeus against an unarmoured vehicle without deflection");
+    lab.SelectedAmmunition = AmmunitionCatalog.FortyMillimetre;
+    lab.SelectedTargetTank = lab.TargetTanks.Single(item => item.Name == "Lance-50 “Lampades”");
+    lab.AttackBearingDegrees = 0;
+    lab.DistanceMetres = 40;
+    Assert(!lab.HasTargetArmour && lab.FinalPenetrationChancePercent == 25 &&
+        lab.DestroyExpectedShotsDisplay == "—", "Partial armour target shows only known intact chance");
     lab.SelectedTargetTank = lab.TargetTanks.Single(item =>
         item.Name == "T12 “Actaeon” Tankette");
     Assert(
@@ -245,8 +273,8 @@ try
         side.AngleBonusPercent == 40,
         "Lab perpendicular side geometry");
     Assert(
-        Math.Abs(obliqueSide.AngleBonusPercent - 35) < 0.001,
-        "Lab interpolated side geometry");
+        Math.Abs(obliqueSide.AngleBonusPercent - 34.641016) < 0.001,
+        "Lab sine-based side geometry");
     Assert(
         rear.Zone == AttackZone.Rear &&
         rear.AngleBonusPercent == 40,
@@ -531,13 +559,44 @@ try
     Console.WriteLine("PASS  Wiki damage icons and numeric tank sorting");
     Console.WriteLine("PASS  Wiki links, weapon ranges, and lab ammunition icon");
     Console.WriteLine("PASS  Interactive penetration laboratory");
+    var airLab = new PenetrationLabViewModel();
+    airLab.SelectedSourceMode = airLab.SourceModes.Single(item => item.Code == "aircraft");
+    airLab.SelectedTargetTank = airLab.TargetTanks.Single(item => item.Name.Contains("Koronides", StringComparison.Ordinal));
+    Assert(airLab.AirPayloadChoices.SequenceEqual([1, 2]) && !airLab.ShowLaunchDistance &&
+        airLab.DamageAfterResistanceDisplay == "937" && !airLab.HasTargetArmour,
+        "Myrmidon bombs available against a field gun without Tank Armour");
+    airLab.SelectedAircraft = airLab.Aircraft.Single(item => item.Name == "Tulka S2 Wyvern");
+    airLab.AirPayloadSpent = 4;
+    Assert(airLab.ShowLaunchDistance && airLab.AirPayloadChoices.Count == 12 &&
+        airLab.DamageAfterResistanceDisplay == "220" && airLab.AirStrikeSummary.Contains("120", StringComparison.Ordinal),
+        "Wyvern can disable Koronides in four impacts but leaves it alive");
+    airLab.DistanceMetres = 76;
+    Assert(airLab.DamageAfterResistanceDisplay == "0" && airLab.AirBlastDamageDisplay == "0%",
+        "Out-of-range air strikes do no damage");
+    airLab.SelectedTargetCategory = airLab.TargetCategories.Single(item => item.Code == "SmallShips");
+    Assert(airLab.TargetChoices.Count == 19 && airLab.TargetChoices.All(target => target is SmallShipProfile),
+        "Target category separates all small ships from land vehicles");
+    airLab.SelectedTargetTank = airLab.TargetChoices.Single(target => target.Name.Contains("Charon", StringComparison.Ordinal));
+    airLab.DistanceMetres = 30;
+    airLab.AirPayloadSpent = 12;
+    Assert(airLab.DamageAfterResistanceDisplay == "110" &&
+        airLab.AirStrikeSummary.Contains("530", StringComparison.Ordinal) &&
+        airLab.AirStrikeSummary.Contains("17", StringComparison.Ordinal),
+        "Armoured Ship resistance and theoretical hit count are shown separately from the attack");
+    airLab.SelectedAircraftAttack = airLab.AircraftAttackOptions.Single(attack => attack.IsDirectFire);
+    Assert(airLab.IsAirDirectMode && airLab.AirPayloadChoices.Count == 75 &&
+        airLab.DamageAfterResistanceDisplay == "1", "Auxiliary weapon applies naval small-arms resistance");
+    airLab.SelectedSourceMode = airLab.SourceModes[0];
+    Assert(airLab.FinalPenetrationChanceDisplay == "—" && airLab.DestroyExpectedShotsDisplay == "—",
+        "Unquantified naval Tank Armour is not treated as guaranteed penetration");
     Console.WriteLine("PASS  Field weapon DPM and destruction-time laboratory");
+    Console.WriteLine("PASS  Aircraft attack mode and field weapon targets");
     Console.WriteLine("PASS  Vehicle roster filter persistence");
     Console.WriteLine("PASS  Four duel and mass vehicle roster filters");
     Console.WriteLine("PASS  UI simulation runs all four scenarios");
     Console.WriteLine("PASS  Mass comparison and AFV roster persist independently");
     Console.WriteLine();
-    Console.WriteLine("14/14 checks passed.");
+    Console.WriteLine("15/15 checks passed.");
     return 0;
 }
 finally

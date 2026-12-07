@@ -13,7 +13,7 @@
   <a href="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml"><img alt="Build status" src="https://github.com/stictt/Foxhole-Combat-Lab/actions/workflows/ci.yml/badge.svg"></a>
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet">
   <img alt="Windows WPF" src="https://img.shields.io/badge/UI-Windows%20WPF-0078D4?logo=windows">
-  <img alt="Foxhole data 1.65" src="https://img.shields.io/badge/game%20data-1.65-C7A65A">
+  <img alt="Foxhole data 1.68" src="https://img.shields.io/badge/game%20data-1.68-C7A65A">
   <img alt="Tests 50" src="https://img.shields.io/badge/checks-50%2F50-648B67">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/code%20license-MIT-blue"></a>
 </p>
@@ -31,7 +31,8 @@ combat assumptions explicit, repeatable, and easy to compare.
 
 > [!IMPORTANT]
 > This is an unofficial community project. It is not affiliated with or
-> endorsed by Siege Camp. The current catalogue targets Foxhole **1.65**.
+> endorsed by Siege Camp. The catalogue incorporates the published **1.68**
+> dev branch balance changes. [Data and timing assumptions](docs/ARCHITECTURE.md#update-168-data).
 
 ## See it in action
 
@@ -53,7 +54,7 @@ combat assumptions explicit, repeatable, and easy to compare.
 | Area | Capabilities |
 |---|---|
 | Vehicle catalogue | 37 tanks for duel simulation plus 24 early armoured fighting vehicles, with health, Tank Armour, penetration range, resistance type, subsystems, mobility, repair, and weapon-installation data |
-| Weapons and ammunition | 28 ammunition profiles, 12 damage types, three vehicle resistance profiles, independent weapon magazines, per-round or full-magazine reloads, fractional action timers, and weapon damage modifiers |
+| Weapons and ammunition | 35 ammunition profiles, 13 damage types, land and naval resistance profiles, independent weapon magazines, fractional timers, and weapon damage modifiers |
 | Field weapons | 16 push guns available as penetration-lab shot sources |
 | Duel simulation | 1 × 1 cross-faction battles with all mounted weapons firing independently |
 | Mass comparison | One selected vehicle versus an entire opposing catalogue, across four configurable armour scenarios |
@@ -138,8 +139,9 @@ scenarios. The default scenarios are:
 3. Warden 60% / Colonial 100%;
 4. Warden 60% / Colonial 60%.
 
-If enabled, the tank with the longer selected primary range receives one free
-opening shot before the regular timeline begins.
+If enabled, one weapon may get a free opening shot if it can reach the target
+before the opposing vehicle can fire. There is no free shot when both sides
+are already in range.
 
 ### Mass comparison
 
@@ -160,7 +162,7 @@ armament remain unarmed.
 
 ## Interactive penetration laboratory
 
-The laboratory is a live, single-shot analysis surface:
+The laboratory provides live analysis for ground weapons and aircraft:
 
 - rotate the attack direction around the target;
 - move between front, side, and rear hit zones;
@@ -172,12 +174,20 @@ The laboratory is a live, single-shot analysis surface:
 - estimate penetrations, shots, DPM, and time to disable or destroy;
 - inspect track, fuel, and turret/cannon critical chances.
 
+### Air strikes
+
+Choose an aircraft and weapon, the payload used in a single pass, and the
+distance from the blast to the target. Compare damage against tanks, other
+land vehicles, field guns, and small vessels. The laboratory shows damage per
+impact, remaining HP, and hits required to disable or destroy; time from the
+first impact is available when the firing interval is known. The estimate
+does not model flight paths, dispersion, or reloads between passes.
+
 The built-in Wiki window also exposes damage-type icons, sortable numeric tank
 data, canonical source links, and the complete local catalogue. The laboratory
-can use all 61 catalogued armoured vehicles as targets and the fixed weapons of
-all 56 armed profiles as shot sources. All 24 early AFVs can now participate in
-1 × 1 duels. When the AFV mass roster is selected, its 12 same-faction AFVs are
-also added to the subject selector alongside the faction's tanks.
+includes all 61 vehicles from the duel catalogues as targets and the fixed
+weapons of 56 armed profiles as shot sources. Selecting the AFV roster in
+mass comparison limits both the subject and opponents to their faction's AFVs.
 
 ## Download a ready-to-run build
 
@@ -247,7 +257,7 @@ dotnet run --project .\tests\FoxholeCombatSim.Tests -c Release
 dotnet run --project .\tests\FoxholeCombatSim.Desktop.Tests -c Release
 ```
 
-The current suite contains **45 core simulation checks** and **14 desktop,
+The current suite contains **57 core simulation checks** and **15 desktop,
 settings, localization, and catalogue checks**.
 
 ## Accuracy and current boundaries
@@ -262,8 +272,8 @@ boundaries are documented instead of hidden:
 - physical hitboxes and projectile travel are abstracted;
 - the duel angle input is a penetration bonus range, while the laboratory's
   circular direction control is an approximation of hit-zone geometry;
-- artillery deployment, fire damage over time, and the Tremola fuse are not
-  simulated yet;
+- artillery deployment and fire damage over time are not simulated yet.
+  Tremola detonates after four seconds and assumes the target remains in the blast area;
 - detachable tripod weapons are represented as compatible empty mounts and
   cannot yet be selected as a vehicle loadout; their base vehicles therefore
   remain unarmed in duel and mass comparison;

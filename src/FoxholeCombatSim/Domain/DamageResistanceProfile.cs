@@ -11,7 +11,9 @@ public enum VehicleResistanceType
 {
     Unarmoured,
     LightArmour,
-    HeavyArmour
+    HeavyArmour,
+    Ship,
+    ArmouredShip
 }
 
 /// <summary>

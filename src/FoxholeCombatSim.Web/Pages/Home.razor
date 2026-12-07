@@ -13,9 +13,9 @@
             <div class="subtitle">@L("Исследовательский симулятор бронетехники", "Armoured combat research simulator", "装甲战斗研究模拟器")</div>
         </div>
         <div class="top-controls">
-            <button class="wiki-button" @onclick="ToggleReference">@(_mode == WebMode.Reference ? L("← НАЗАД", "← BACK", "← 返回") : "WIKI")</button>
+            <button class="wiki-button" disabled="@_busy" @onclick="ToggleReference">@(_mode == WebMode.Reference ? L("← НАЗАД", "← BACK", "← 返回") : "WIKI")</button>
             <label>@L("РЕЖИМ", "MODE", "模式")</label>
-            <select value="@_mode" @onchange="ModeChangedAsync">
+            <select value="@_mode" disabled="@_busy" @onchange="ModeChangedAsync">
                 <option value="@WebMode.Duel">@L("1 против 1", "1 versus 1", "1 对 1")</option>
                 <option value="@WebMode.Mass">@L("Массовое сравнение", "Mass comparison", "批量比较")</option>
                 <option value="@WebMode.Laboratory">@L("Боевая лаборатория", "Combat laboratory", "战斗实验室")</option>
@@ -27,7 +27,7 @@
                 <option value="en">English</option>
                 <option value="zh">中文</option>
             </select>
-            <div class="version">GAME DATA 1.65</div>
+            <div class="version">GAME DATA @GameData.Version</div>
         </div>
     </header>
 
@@ -92,10 +92,11 @@
         new(3, 60, 100),
         new(4, 60, 60)
     ];
-    private List<DuelScenarioResult> _duelResults = [];
-    private List<MassOpponentResult> _massResults = [];
+    private IReadOnlyList<DuelScenarioResult> _duelResults = [];
+    private MassSimulationReport? _massReport;
 
     private string _labTargetName = string.Empty;
+    private LaboratoryTargetCategory _labTargetCategory = LaboratoryTargetCategory.Tanks;
     private string _labSourceType = "ammo";
     private string _labAttackerName = string.Empty;
     private string _labSourceId = string.Empty;
@@ -103,6 +104,9 @@
     private double _labHealth = 100;
     private double _labDistance = 30;
     private double _labBearing = 90;
+    private int _airPayloadSpent = 2;
+    private string _labAircraftName = AircraftCatalog.All[0].Name;
+    private double _airBlastOffset;
     private string _referenceTab = "overview";
 
     protected override void OnInitialized()
@@ -124,7 +128,7 @@
                 if (!string.IsNullOrWhiteSpace(json))
                 {
                     var settings = JsonSerializer.Deserialize<StoredWebSettings>(json);
-                    if (settings is not null)
+                    if (settings is not null && !_busy)
                     {
                         _language = settings.Language;
                         _mode = settings.Mode;
@@ -132,7 +136,7 @@
                             _lastCombatMode = _mode;
                         _roster = settings.Roster;
                         _iterations = settings.Iterations;
-                        _distance = settings.Distance;
+                        _distance = Math.Clamp(settings.Distance, 0, SimulationRunSettings.MaximumDistanceMetres);
                         _angleMaximum = settings.AngleBonus;
                         _openingShot = settings.OpeningShot;
                         _massAllWeapons = settings.MassOpponentsUseAllWeapons;
@@ -155,6 +159,7 @@
 
     private RenderFragment DuelView() => @<div class="two-column">
         <div class="sidebar-stack">
+            <fieldset class="simulation-inputs" disabled="@_busy" aria-label="@L("Настройки дуэли", "Duel settings", "对决设置")">
             <section class="panel">
                 <div class="section-title">@L("БОЕВАЯ ПАРА", "COMBAT PAIR", "战斗组合")</div>
                 @RosterSelector()
@@ -163,9 +168,10 @@
                 @VehicleSelector(Faction.Colonial, false)
             </section>
             @SimulationSettings(false)
+            </fieldset>
             <div class="action-row">
                 <button class="primary" disabled="@_busy" @onclick="RunDuelAsync">@(_busy ? L("РАСЧЁТ…", "CALCULATING…", "计算中…") : L("ЗАПУСТИТЬ РАСЧЁТ", "RUN CALCULATION", "开始计算"))</button>
-                <button class="secondary" disabled="@(!_duelResults.Any())" @onclick="ExportDuelAsync">CSV</button>
+                <button class="secondary" disabled="@(_busy || _duelResults.Count == 0)" @onclick="ExportDuelAsync">CSV</button>
             </div>
         </div>
         <div class="content">
@@ -183,16 +189,17 @@
 
     private RenderFragment MassView() => @<div class="two-column">
         <div class="sidebar-stack">
+            <fieldset class="simulation-inputs" disabled="@_busy" aria-label="@L("Настройки массового сравнения", "Mass comparison settings", "批量比较设置")">
             <section class="panel">
                 <div class="section-title">@L("МАССОВОЕ СРАВНЕНИЕ", "MASS COMPARISON", "批量比较")</div>
                 <div class="field"><label>@L("Фракция исследуемой машины", "Subject faction", "测试车辆阵营")</label>
-                    <select @bind="_massFaction" @bind:after="MassFactionChanged"><option value="@Faction.Warden">Warden</option><option value="@Faction.Colonial">Colonial</option></select>
+                    <select @bind:get="_massFaction" @bind:set="SetMassFactionAsync"><option value="@Faction.Warden">Warden</option><option value="@Faction.Colonial">Colonial</option></select>
                 </div>
                 @RosterSelector()
                 <div class="summary">@L("Будет проверено противников", "Opponents to test", "对手数量"): @MassOpponents.Count</div>
                 <hr class="divider" />
                 <div class="field"><label>@L("Исследуемая машина", "Subject vehicle", "测试车辆")</label>
-                    <select class="@FactionClass(MassSubject?.Faction)" @bind="_massSubjectName" @bind:after="MassSubjectChanged">
+                    <select class="@FactionClass(MassSubject?.Faction)" @bind:get="_massSubjectName" @bind:set="SetMassSubject">
                         @foreach (var vehicle in MassSubjects) { <option class="@FactionClass(vehicle.Faction)" value="@vehicle.Name">@vehicle.Name</option> }
                     </select>
                 </div>
@@ -200,52 +207,141 @@
                 @WeaponList(MassSubject, _massWeapons)
             </section>
             @SimulationSettings(true)
+            </fieldset>
             <div class="action-row">
                 <button class="primary" disabled="@_busy" @onclick="RunMassAsync">@(_busy ? L("РАСЧЁТ…", "CALCULATING…", "计算中…") : L("ЗАПУСТИТЬ МАССОВЫЙ РАСЧЁТ", "RUN MASS CALCULATION", "开始批量计算"))</button>
-                <button class="secondary" disabled="@(!_massResults.Any())" @onclick="ExportMassAsync">CSV</button>
+                <button class="secondary" disabled="@(_busy || _massReport is null)" @onclick="ExportMassAsync">CSV</button>
             </div>
         </div>
         <div class="content">
             <section class="panel hero">
-                <div><div class="eyebrow">@L("РЕЗУЛЬТАТ МАССОВОГО СРАВНЕНИЯ", "MASS COMPARISON RESULT", "批量比较结果")</div><h1>@(MassSubject?.Name ?? "—") @L("против", "versus", "对战") @MassOpponents.Count</h1><div class="hero-note">@_iterations.ToString("N0") @L(" прогонов на сценарий", " runs per scenario", " 次/场景")</div></div>
+                <div><div class="eyebrow">@L("РЕЗУЛЬТАТ МАССОВОГО СРАВНЕНИЯ", "MASS COMPARISON RESULT", "批量比较结果")</div><h1>@(_massReport?.Subject.Name ?? MassSubject?.Name ?? "—") @L("против", "versus", "对战") @(_massReport?.Opponents.Count ?? MassOpponents.Count)</h1><div class="hero-note">@((_massReport?.RunsPerScenario ?? _iterations).ToString("N0")) @L(" прогонов на сценарий", " runs per scenario", " 次/场景")</div></div>
             </section>
             @CalculationProgress()
-            @if (_massResults.Count == 0) { <section class="panel empty"><div><strong>@L("Готово к исследованию", "Ready to research", "准备研究")</strong>@L("Выберите машину и состав противников.", "Choose a vehicle and opponent roster.", "选择车辆和对手编组。")</div></section> }
-            else { @MassResultsView() }
+            @if (_massReport is { } report) { @MassResultsView(report) }
+            else if (!_busy) { <section class="panel empty"><div><strong>@L("Готово к исследованию", "Ready to research", "准备研究")</strong>@L("Выберите машину и состав противников.", "Choose a vehicle and opponent roster.", "选择车辆和对手编组。")</div></section> }
         </div>
     </div>;
 
     private RenderFragment LaboratoryView() => @<div class="content">
         <section class="panel hero lab-hero">
-            <div><div class="eyebrow">@L("ИНТЕРАКТИВНАЯ ЛАБОРАТОРИЯ", "INTERACTIVE LABORATORY", "交互式实验室")</div><h1 class="@FactionClass(LabTarget.Faction)">@LabTarget.Name</h1><div class="hero-note">@LabSource.Label</div></div>
+            <div><div class="eyebrow">@L("ИНТЕРАКТИВНАЯ ЛАБОРАТОРИЯ", "INTERACTIVE LABORATORY", "交互式实验室")</div><h1 class="@FactionClass(LabTargetFaction(LabTarget))">@LabTarget.Name</h1><div class="hero-note">@LabSource.Label</div></div>
             <div class="lab-live-badge">● @L("РАСЧЁТ В РЕАЛЬНОМ ВРЕМЕНИ", "LIVE CALCULATION", "实时计算")</div>
         </section>
         <div class="lab-workbench">
             <aside class="lab-controls">
                 <section class="panel">
                     <div class="section-title">@L("ЦЕЛЬ", "TARGET", "目标")</div>
-                    <div class="field"><label>@L("Бронемашина", "Armoured vehicle", "装甲车辆")</label><select class="@FactionClass(LabTarget.Faction)" @bind="_labTargetName">@foreach (var vehicle in _allVehicles) { <option class="@FactionClass(vehicle.Faction)" value="@vehicle.Name">@vehicle.Name</option> }</select></div>
-                    @VehicleSummary(LabTarget)
-                    @RangeField(L("Остаток Tank Armour", "Remaining Tank Armour", "剩余坦克装甲"), _labArmour, value => _labArmour = value, "%")
+                    <div class="field"><label for="lab-target-category">@L("Категория цели", "Target category", "目标类别")</label>
+                        <select id="lab-target-category" @bind="_labTargetCategory" @bind:after="LabTargetCategoryChanged">
+                            @foreach (var category in Enum.GetValues<LaboratoryTargetCategory>()) { <option value="@category">@LabTargetCategoryName(category)</option> }
+                        </select>
+                    </div>
+                    <div class="field"><label for="lab-target">@L("Цель", "Target", "目标")</label><select id="lab-target" class="@FactionClass(LabTargetFaction(LabTarget))" @bind="_labTargetName">@foreach (var vehicle in LabTargets) { <option class="@FactionClass(LabTargetFaction(vehicle))" value="@vehicle.Name">@vehicle.Name</option> }</select></div>
+                    @if (LabTarget is IArmouredCombatVehicleProfile armouredTarget)
+                    {
+                        @VehicleSummary(armouredTarget)
+                        @RangeField(L("Остаток Tank Armour", "Remaining Tank Armour", "剩余坦克装甲"), _labArmour, value => _labArmour = value, "%")
+                    }
+                    else
+                    {
+                        <div class="summary">@LabTarget.MaximumHealth.ToString("0") HP · @LabTarget.Resistances.Name · @L("Обездвиживание ниже", "Disabled below", "低于此值失能") @LabTarget.DisableThresholdPercent.ToString("P0")</div>
+                    }
+                    @if (LabTarget.HasUnquantifiedTankArmour)
+                    {
+                        <div class="summary">@LabUnknownArmourNote</div>
+                    }
+                    @if (LabTarget is SmallShipProfile { Class: SmallShipClass.LightSubmarine })
+                    {
+                        <div class="summary">@L("Только в надводном положении.", "Surfaced only.", "仅限浮航状态。")</div>
+                    }
                     @RangeField(L("Текущее здоровье", "Current health", "当前生命值"), _labHealth, value => _labHealth = value, "%")
                 </section>
                 <section class="panel">
                     <div class="section-title">@L("ИСТОЧНИК ВЫСТРЕЛА", "SHOT SOURCE", "射击来源")</div>
-                    <div class="field"><label>@L("Тип источника", "Source type", "来源类型")</label><select @bind="_labSourceType" @bind:after="LabSourceTypeChanged"><option value="ammo">@L("Отдельный боеприпас", "Ammunition", "弹药")</option><option value="tank">@L("Танк и его орудие", "Tank and weapon", "坦克与武器")</option><option value="field">@L("Полевое орудие", "Field weapon", "野战武器")</option></select></div>
+                    <div class="field"><label>@L("Тип источника", "Source type", "来源类型")</label><select @bind="_labSourceType" @bind:after="LabSourceTypeChanged"><option value="ammo">@L("Отдельный боеприпас", "Ammunition", "弹药")</option><option value="tank">@L("Танк и его орудие", "Tank and weapon", "坦克与武器")</option><option value="field">@L("Полевое орудие", "Field weapon", "野战武器")</option><option value="aircraft">@L("Самолёт · атака", "Aircraft · attack", "飞机 · 攻击")</option></select></div>
                     @if (_labSourceType == "tank")
                     {
                         <div class="field"><label>@L("Атакующий танк", "Attacking vehicle", "攻击车辆")</label><select class="@FactionClass(LabAttacker.Faction)" @bind="_labAttackerName" @bind:after="LabAttackerChanged">@foreach (var vehicle in LabAttackerVehicles) { <option class="@FactionClass(vehicle.Faction)" value="@vehicle.Name">@vehicle.Name</option> }</select></div>
                     }
-                    <div class="field"><label>@L("Орудие / боеприпас", "Weapon / ammunition", "武器 / 弹药")</label><select class="@FactionClass(LabSource.Faction)" @bind="_labSourceId">@foreach (var source in CurrentLabSources) { <option class="@FactionClass(source.Faction)" value="@source.Id">@source.Label</option> }</select></div>
+                    @if (_labSourceType == "aircraft")
+                    {
+                        <div class="field"><label for="lab-aircraft">@L("Атакующий самолёт", "Attacking aircraft", "攻击飞机")</label>
+                            <select id="lab-aircraft" class="@FactionClass(LabAircraft.Faction)" @bind="_labAircraftName" @bind:after="LabSourceTypeChanged">
+                                @foreach (var aircraft in AircraftCatalog.All) { <option class="@FactionClass(aircraft.Faction)" value="@aircraft.Name">@aircraft.Name</option> }
+                            </select>
+                        </div>
+                    }
+                    <div class="field"><label for="lab-source-weapon">@L("Орудие / боеприпас", "Weapon / ammunition", "武器 / 弹药")</label><select id="lab-source-weapon" class="@FactionClass(LabSource.Faction)" @bind="_labSourceId" @bind:after="LabSourceChanged">@foreach (var source in CurrentLabSources) { <option class="@FactionClass(source.Faction)" value="@source.Id">@source.Label</option> }</select></div>
                     <div class="damage-chip"><img class="damage-icon" src="@DamageIcon(LabSource.Ammunition.DamageType)" alt="" /> <span>@LabSourceSummary</span></div>
+                    @if (LabSource.AirAttack is { } airAttack)
+                    {
+                        <div class="field"><label for="air-payload">@L("Боеприпасов за атаку", "Payload used", "使用弹药数")</label>
+                            <select id="air-payload" @bind="_airPayloadSpent">@foreach (var count in Enumerable.Range(1, airAttack.PayloadCapacity)) { <option value="@count">@count / @airAttack.PayloadCapacity</option> }</select>
+                        </div>
+                        @if (!airAttack.IsDirectFire)
+                        {
+                            @RangeField(L("Расстояние от взрыва до цели", "Distance from blast to target", "爆心到目标的距离"), _airBlastOffset, value => _airBlastOffset = value, " m", 0, Math.Max(7, Math.Ceiling(airAttack.MaximumBlastRadiusMetres) + 1), "air-blast-offset", step: 0.1)
+                        }
+                        @if (airAttack.SingleImpactSample)
+                        {
+                            <div class="summary">@L("Расчёт одного попадания: дальность и полный боекомплект не подтверждены.", "Single-hit sample: range and full ammunition load are not confirmed.", "单次命中样本：射程及完整载弹量尚未确认。")</div>
+                        }
+                        @if (airAttack.ShotIntervalSeconds is { } interval)
+                        {
+                            <div class="summary">@L("Интервал", "Interval", "间隔"): @FormatTime(interval)</div>
+                        }
+                        @if (airAttack.ReloadSeconds is { } reload)
+                        {
+                            <div class="summary">@L("Перезарядка (вне захода)", "Reload (outside this pass)", "装填（本次攻击外）"): @FormatTime(reload)</div>
+                        }
+                        @if (airAttack.MaximumRangeMetres is not null)
+                        {
+                            @RangeField(L("Дистанция пуска", "Launch distance", "发射距离"), _labDistance, value => _labDistance = value, " m", 0, 250)
+                        }
+                    }
+                    else if (LabSource.Ammunition == AmmunitionCatalog.BoltOfZeus)
+                    {
+                        <div class="summary">@L("Одноразовый пуск. Урон в радиусе 2 м от взрыва; за его пределами урон падает. Дальность полёта не задана.", "Single-use. Full damage within 2 m of the blast, falling off beyond that. Projectile range is unspecified.", "一次性武器。爆心 2 米内造成全额伤害，超出后衰减。弹道射程未明确。")</div>
+                    }
+                    else if (LabSource.Ammunition == AmmunitionCatalog.WhiteArrow)
+                    {
+                        <div class="summary">@L("Расчёт для одного попадания из трёх ракет залпа.", "Shows one hit from the three-rocket burst.", "按三枚火箭齐射中的一次命中计算。")</div>
+                    }
                 </section>
+                @if (LabSource.AirAttack is null)
+                {
                 <section class="panel">
                     @RangeField(L("Дистанция", "Distance", "距离"), _labDistance, value => _labDistance = value, " m", 0, 250)
                     @RangeField(L("Направление атаки", "Attack bearing", "攻击方向"), _labBearing, value => _labBearing = value, "°", 0, 359, "lab-bearing-input")
                     <div class="summary">@L("Можно вращать маркер мышью, касанием или стрелками клавиатуры.", "Drag the marker with a mouse or touch, or use the arrow keys.", "可用鼠标、触摸或方向键旋转标记。")</div>
                 </section>
+                }
             </aside>
 
+            @if (LabSource.AirAttack is { IsDirectFire: false } payload && LabAirStrike is { } strike)
+            {
+                <section class="panel tank-stage">
+                    <div class="dial-title">@L("ЗОНА ВЗРЫВА", "BLAST AREA", "爆炸区域") <strong>@_airBlastOffset.ToString("0.#") m</strong></div>
+                    <svg class="air-blast-diagram" viewBox="0 0 320 320" role="img" aria-label="@L("Цель и радиусы взрыва", "Target and blast radii", "目标与爆炸半径")">
+                        <circle cx="140" cy="160" r="115" fill="#25261a" stroke="#997a35" stroke-width="2" />
+                        <circle cx="140" cy="160" r="@(SvgNumber(115 * payload.FullDamageRadiusMetres / payload.MaximumBlastRadiusMetres))" fill="#655127" stroke="#d7ad50" stroke-width="2" />
+                        <circle cx="140" cy="160" r="5" fill="#f3ce70" />
+                        <path d="M140 160H@(SvgNumber(AirTargetMarkerX(payload)))" stroke="#e1bb62" stroke-dasharray="4 4" />
+                        <circle cx="@SvgNumber(AirTargetMarkerX(payload))" cy="160" r="8" fill="#101814" stroke="#eef3ed" stroke-width="2" />
+                    </svg>
+                    <div class="lab-note compact">@L("Доля полного урона", "Share of full damage", "完整伤害比例"): <strong>@Percent(strike.BlastDamageMultiplier * 100)</strong></div>
+                </section>
+            }
+            else if (LabSource.AirAttack is { IsDirectFire: true })
+            {
+                <section class="panel tank-stage">
+                    <div class="dial-title">@L("ПРЯМАЯ СТРЕЛЬБА", "DIRECT FIRE", "直射")</div>
+                    <div class="lab-note compact">@LabAircraft.Name · @LabSource.Label</div>
+                </section>
+            }
+            else
+            {
             <section class="panel tank-stage">
                 <div class="dial-title">@L("НАПРАВЛЕНИЕ АТАКИ", "ATTACK DIRECTION", "攻击方向") <strong>@_labBearing.ToString("0")°</strong></div>
                 <div id="lab-bearing-dial" class="bearing-ring" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="359" aria-valuenow="@_labBearing.ToString("0")" aria-label="@L("Направление атаки", "Attack bearing", "攻击方向")">
@@ -256,42 +352,111 @@
                 <div class="dial-results"><div><span>@L("Зона попадания", "Hit zone", "命中区域")</span><strong>@AttackZoneName(LabDirection.Zone)</strong></div><div><span>@L("Геометрический угол", "Impact geometry", "命中几何")</span><strong>@LabDirection.ImpactAngleDegrees.ToString("0.#")°</strong></div></div>
                 <div class="lab-note compact">@L("Направление моделирует попадание вокруг корпуса. Угловой бонус применяется только к подходящим боеприпасам.", "The bearing models a hit around the hull. The angle bonus only applies to eligible ammunition.", "方向模拟车体周围的命中；角度加成仅适用于符合条件的弹药。")</div>
             </section>
+            }
 
             <aside class="lab-statistics">
+                @if (LabAirStrike is { } airResult)
+                {
+                    @AirStrikePanel(airResult)
+                }
+                else
+                {
+                var effectiveness = LabEffectiveness;
+                var shotEstimate = LabUnknownPenetration ? null
+                    : effectiveness is { } result ? new ShotEstimate(result.ExpectedShotsToDisable, result.ExpectedShotsToDestroy)
+                    : WeaponEffectivenessCalculator.EstimateShots(LabTarget, LabState, LabSource.Ammunition, LabShot);
                 <section class="panel lab-chance">
-                    <div><span>@L("ШАНС ПРОБИТИЯ", "PENETRATION CHANCE", "穿透概率")</span><small>@LabArmourInteraction</small></div><strong>@Percent(LabEffectivePenetrationChance)</strong>
+                    <div><span>@L("ШАНС ПРОБИТИЯ", "PENETRATION CHANCE", "穿透概率")</span><small>@LabArmourInteraction</small></div><strong>@(LabUnknownPenetration && LabTarget.IntactArmourPenetrationChancePercent is null ? "—" : Percent(LabEffectivePenetrationChance))</strong>
                     <div class="chance-track"><i style="width:@(LabEffectivePenetrationChance.ToString("0.##", CultureInfo.InvariantCulture))%"></i></div>
                 </section>
-                <section class="panel lab-breakdown"><div><span>@L("База от брони", "Armour base", "装甲基础")</span><strong>@Percent(LabPenetration.ArmourBasedChancePercent)</strong></div><div><span>@L("Бонус дистанции", "Range bonus", "距离加成")</span><strong>+@LabPenetration.RangeBonusPercent.ToString("0.#")</strong></div><div><span>@L("Угловой бонус", "Angle bonus", "角度加成")</span><strong>+@LabPenetration.AngleBonusPercent.ToString("0.#")</strong></div></section>
+                @if (LabTarget.HasTankArmour || LabUnknownPenetration && LabTarget.IntactArmourPenetrationChancePercent is not null)
+                {
+                    <section class="panel lab-breakdown"><div><span>@L("База от брони", "Armour base", "装甲基础")</span><strong>@Percent(LabPenetration.ArmourBasedChancePercent)</strong></div><div><span>@L("Бонус дистанции", "Range bonus", "距离加成")</span><strong>+@LabPenetration.RangeBonusPercent.ToString("0.#")</strong></div><div><span>@L("Угловой бонус", "Angle bonus", "角度加成")</span><strong>+@LabPenetration.AngleBonusPercent.ToString("0.#")</strong></div></section>
+                }
                 <section class="panel">
                     <div class="section-title">@L("УРОН И ЭФФЕКТИВНОСТЬ", "DAMAGE & EFFECTIVENESS", "伤害与效率")</div>
                     <div class="lab-metrics compact-grid">
                         <div class="lab-metric"><span>@L("Урон после сопротивления", "Damage after resistance", "抗性后伤害")</span><strong>@LabDamage.ToString("0.#")</strong></div>
-                        <div class="lab-metric"><span>@L("Ожидаемый DPM", "Expected DPM", "预期每分钟伤害")</span><strong>@FormatNumber(LabEffectiveness?.ExpectedDamagePerMinute)</strong></div>
-                        <div class="lab-metric"><span>@L("Пробитий / выстрелов до обездвиживания", "Penetrations / shots to disable", "失能穿透 / 射击")</span><strong>@FormatCount(LabPenetratingHitsToDisable) / @FormatCount(LabExpectedShotsToDisable)</strong></div>
-                        <div class="lab-metric"><span>@L("Пробитий / выстрелов до уничтожения", "Penetrations / shots to destroy", "摧毁穿透 / 射击")</span><strong>@FormatCount(LabPenetratingHitsToDestroy) / @FormatCount(LabExpectedShotsToDestroy)</strong></div>
-                        <div class="lab-metric"><span>@L("Время до обездвиживания", "Time to disable", "瘫痪时间")</span><strong>@FormatTime(LabEffectiveness?.ExpectedTimeToDisableSeconds)</strong></div>
-                        <div class="lab-metric"><span>@L("Время до уничтожения", "Time to destroy", "摧毁时间")</span><strong>@FormatTime(LabEffectiveness?.ExpectedTimeToDestroySeconds)</strong></div>
+                        <div class="lab-metric"><span>@L("DPM при текущей броне", "DPM at current armour", "当前装甲下每分钟伤害")</span><strong>@FormatNumber(effectiveness?.ExpectedDamagePerMinute)</strong></div>
+                        <div class="lab-metric"><span>@L("Пробитий / выстрелов до обездвиживания", "Penetrations / shots to disable", "失能穿透 / 射击")</span><strong>@FormatCount(LabPenetratingHitsToDisable) / @FormatExpectedShots(shotEstimate?.ToDisable)</strong></div>
+                        <div class="lab-metric"><span>@L("Пробитий / выстрелов до уничтожения", "Penetrations / shots to destroy", "摧毁穿透 / 射击")</span><strong>@FormatCount(LabPenetratingHitsToDestroy) / @FormatExpectedShots(shotEstimate?.ToDestroy)</strong></div>
+                        <div class="lab-metric"><span>@L("Время до обездвиживания", "Time to disable", "瘫痪时间")</span><strong>@FormatTime(effectiveness?.ExpectedTimeToDisableSeconds)</strong></div>
+                        <div class="lab-metric"><span>@L("Время до уничтожения", "Time to destroy", "摧毁时间")</span><strong>@FormatTime(effectiveness?.ExpectedTimeToDestroySeconds)</strong></div>
                     </div>
-                    @if (LabSource.Weapon is not null && !LabEffectiveness!.IsInRange) { <div class="warning">@L("Цель находится вне дальности выбранного орудия.", "Target is outside the selected weapon range.", "目标超出所选武器射程。")</div> }
+                    @if (!LabInWeaponRange) { <div class="warning">@L("Цель находится вне дальности выбранного орудия.", "Target is outside the selected weapon range.", "目标超出所选武器射程。")</div> }
                     @if (LabSource.Weapon is null) { <div class="lab-note">@L("У отдельного боеприпаса нет скорострельности: доступны пробитие, урон и число выстрелов. Для DPM и времени выберите танк или полевое орудие.", "Standalone ammunition has no rate of fire: penetration, damage and shot counts are available. Select a tank or field weapon for DPM and time.", "单独弹药没有射速：可计算穿透、伤害和射击数。请选择坦克或野战武器以计算 DPM 和时间。")</div> }
                 </section>
+                }
+                @if (LabTarget.TankArmour is { } tankArmour)
+                {
                 <section class="panel">
                     <div class="section-title">@L("БРОНЯ И МОДУЛИ", "ARMOUR & SUBSYSTEMS", "装甲与模块")</div>
                     <div class="lab-detail-grid">
-                        <div><span>@L("Броня после пробития", "Armour after penetration", "穿透后装甲")</span><strong>@LabHitAfterPenetration.StateAfter.Armour.ToString("0") / @LabTarget.Durability.MaximumArmour.ToString("0")</strong></div>
-                        <div><span>@L("Шанс следующего пробития", "Next penetration chance", "下次穿透概率")</span><strong>@Percent(LabNextPenetrationChance)</strong></div>
-                        <div><span>@L("Крит гусениц", "Track critical", "履带暴击")</span><strong>@Percent(LabCriticalChance(VehicleSubsystem.Tracks, VehicleSubsystemTargets.Tracks))</strong></div>
-                        <div><span>@L("Крит топливного бака", "Fuel critical", "油箱暴击")</span><strong>@Percent(LabCriticalChance(VehicleSubsystem.FuelTank, VehicleSubsystemTargets.FuelTank))</strong></div>
-                        <div><span>@L("Крит башни / орудия", "Turret / gun critical", "炮塔 / 火炮暴击")</span><strong>@Percent(LabCriticalChance(VehicleSubsystem.TurretOrCannon, VehicleSubsystemTargets.TurretOrCannon))</strong></div>
+                        <div><span>@(LabSource.AirAttack is null ? L("Броня после пробития", "Armour after penetration", "穿透后装甲") : L("Броня после первого взрыва", "Armour after first blast", "第一次爆炸后装甲"))</span><strong>@LabHitAfterPenetration.StateAfter.Armour.ToString("0") / @tankArmour.MaximumArmour.ToString("0")</strong></div>
+                        @if (LabSource.AirAttack is null)
+                        {
+                            <div><span>@L("Шанс следующего пробития", "Next penetration chance", "下次穿透概率")</span><strong>@Percent(LabNextPenetrationChance)</strong></div>
+                        }
+                        <div><span>@L("Крит гусениц", "Track critical", "履带暴击")</span><strong>@LabCriticalDisplay(VehicleSubsystem.Tracks, VehicleSubsystemTargets.Tracks)</strong></div>
+                        <div><span>@L("Крит топливного бака", "Fuel critical", "油箱暴击")</span><strong>@LabCriticalDisplay(VehicleSubsystem.FuelTank, VehicleSubsystemTargets.FuelTank)</strong></div>
+                        <div><span>@L("Крит башни / орудия", "Turret / gun critical", "炮塔 / 火炮暴击")</span><strong>@LabCriticalDisplay(VehicleSubsystem.TurretOrCannon, VehicleSubsystemTargets.TurretOrCannon)</strong></div>
                     </div>
+                    @if (LabSource.AirAttack is { HasVerifiedSubsystemChances: false })
+                    {
+                        <div class="lab-note">@L("Точные шансы повреждения модулей не подтверждены.", "Exact subsystem disable chances are unverified.", "精确部件失能概率尚未核实。")</div>
+                    }
                 </section>
+                }
             </aside>
         </div>
     </div>;
 
+    private RenderFragment AirStrikePanel(AirStrikeResult strike) => @<section class="panel">
+        <div class="section-title">@L("РЕЗУЛЬТАТ АТАКИ", "AIR STRIKE RESULT", "空袭结果")</div>
+        <div class="lab-metrics compact-grid">
+            <div class="lab-metric"><span>@L("Урон за попадание", "Damage per impact", "每次命中伤害")</span><strong>@strike.DamageAfterResistancePerImpact.ToString("0.#")</strong></div>
+            <div class="lab-metric"><span>@L("Осталось HP", "HP remaining", "剩余生命值")</span><strong>@strike.FinalState.Health.ToString("0.#") / @LabState.Health.ToString("0.#")</strong></div>
+            @if (LabTarget.HasTankArmour)
+            {
+                <div class="lab-metric"><span>@L("Снято Tank Armour", "Tank Armour lost", "损失坦克装甲")</span><strong>@((LabState.Armour - strike.FinalState.Armour).ToString("0.#"))</strong></div>
+            }
+            <div class="lab-metric"><span>@L("Обездвиживание на попадании", "Disabled on impact", "第几次命中失能")</span><strong>@(strike.ImpactToDisable?.ToString() ?? "—")</strong></div>
+            <div class="lab-metric"><span>@L("Уничтожение на попадании", "Destroyed on impact", "第几次命中摧毁")</span><strong>@(strike.ImpactToDestroy?.ToString() ?? "—")</strong></div>
+            <div class="lab-metric"><span>@L("Всего попаданий до уничтожения", "Total hits to destroy", "摧毁所需总命中数")</span><strong>@(strike.HitsRequiredToDestroy?.ToString() ?? "—")</strong></div>
+            @if (LabSource.AirAttack?.ShotIntervalSeconds is not null)
+            {
+                <div class="lab-metric"><span>@L("Время до обездвиживания с первого попадания", "Time to disable from first impact", "首次命中至失能")</span><strong>@FormatTime(strike.TimeToDisableSeconds)</strong></div>
+                <div class="lab-metric"><span>@L("Время до уничтожения с первого попадания", "Time to destroy from first impact", "首次命中至摧毁")</span><strong>@FormatTime(strike.TimeToDestroySeconds)</strong></div>
+            }
+        </div>
+        @if (LabSource.AirAttack is { NavalTargetsOnly: true })
+        {
+            <div class="lab-note">@L("Только морские цели. Расчёт предполагает, что торпеда вошла в воду после сброса с высоты не более 25 м.", "Naval targets only. Assumes the torpedo enters water after a drop from at most 25 m.", "仅限舰船目标。假设鱼雷从最多 25 米高度投下并入水。")</div>
+        }
+        @if (strike.CanTarget && !strike.IsInRange)
+        {
+            <div class="warning">@L("Цель за пределами дальности пуска.", "Target beyond maximum launch range.", "目标超出最大发射距离。")</div>
+        }
+        else if (strike.CanTarget && strike.BlastDamageMultiplier == 0)
+        {
+            <div class="warning">@L("Цель вне радиуса взрыва.", "Target outside the blast radius.", "目标在爆炸半径之外。")</div>
+        }
+        else if (LabSource.AirAttack?.EffectiveRangeMetres is { } effective && _labDistance > effective)
+        {
+            <div class="warning">@L("Дальше эффективной дальности. Расчёт предполагает попадание и не оценивает точность.", "Beyond effective range. The result assumes an impact and does not model accuracy.", "超出有效射程。结果假设命中，未模拟命中率。")</div>
+        }
+        <div class="lab-note">@(LabSource.AirAttack is { IsDirectFire: true }
+            ? L("Одна очередь без перезарядки. Число попаданий рассчитано по среднему урону; точность и сектор огня не моделируются.", "One burst without reloads. Hit counts use average damage; accuracy and firing arcs are not modelled.", "单次连射，不装填。按平均伤害计算命中次数；未模拟精度和射界。")
+            : L("Один заход без перезарядки. Все взрывы на заданном расстоянии от цели. Урон между радиусами приближённо падает линейно.", "One attack without reloads. All blasts use the chosen offset. Damage between the two radii uses linear falloff as an approximation.", "单次攻击，不重装。每次爆炸使用相同距离。内外半径之间采用近似线性伤害衰减。"))</div>
+    </section>;
+
+    private static string SvgNumber(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private double AirTargetMarkerX(AircraftGroundAttack attack) =>
+        140 + Math.Min(1.38, _airBlastOffset / attack.MaximumBlastRadiusMetres) * 115;
+
     private RenderFragment ReferenceView() => @<div class="content">
-        <section class="panel hero"><div><div class="eyebrow">FOXHOLE // @L("СПРАВОЧНИК ТАНКОВОГО БОЯ", "ARMOURED COMBAT REFERENCE", "装甲战斗参考")</div><h1>@L("Механики и данные в одном месте", "Mechanics and data in one place", "机制与数据一站式查看")</h1><div class="hero-note">@L("Данные версии 1.65 на основе Official Foxhole Wiki", "Game data 1.65 based on the Official Foxhole Wiki", "基于 Foxhole 官方 Wiki 的 1.65 版本数据")</div></div></section>
+        <section class="panel hero"><div><div class="eyebrow">FOXHOLE // @L("СПРАВОЧНИК ТАНКОВОГО БОЯ", "ARMOURED COMBAT REFERENCE", "装甲战斗参考")</div><h1>@L("Механики и данные в одном месте", "Mechanics and data in one place", "机制与数据一站式查看")</h1><div class="hero-note">@L($"Данные {GameData.Version} по вики и заметкам devbranch. Тайминги 68-мм пушки Silverhand предварительные.", $"Data {GameData.Version} from Wiki and dev branch notes. Silverhand's 68mm timings are provisional.", $"{GameData.Version} 数据来自 Wiki 和测试分支公告。Silverhand 的 68mm 火炮计时为暂定值。")</div></div></section>
         <nav class="tabs">
             @ReferenceTab("overview", L("ОСНОВЫ", "OVERVIEW", "基础"))
             @ReferenceTab("penetration", L("ПРОБИТИЕ", "PENETRATION", "穿透"))
@@ -307,7 +472,7 @@
     </div>;
 
     private RenderFragment RosterSelector() => @<div class="field"><label>@L("Состав каталога", "Vehicle roster", "车辆编组")</label>
-        <select @bind="_roster" @bind:after="RosterChanged">
+        <select @bind:get="_roster" @bind:set="SetRosterAsync">
             <option value="@VehicleRoster.MainBattleTanks">@L("Основные боевые танки", "Main battle tanks", "主战坦克")</option>
             <option value="@VehicleRoster.BattleAndSuperTanks">Battle Tanks &amp; Super Tanks</option>
             <option value="@VehicleRoster.ArmouredFightingVehicles">Armoured Fighting Vehicles</option>
@@ -344,9 +509,9 @@
 
     private RenderFragment SimulationSettings(bool mass) => @<section class="panel">
         <div class="section-title">@L("ПАРАМЕТРЫ СИМУЛЯЦИИ", "SIMULATION PARAMETERS", "模拟参数")</div>
-        <div class="field"><label>@L("Прогонов на сценарий", "Runs per scenario", "每场景运行次数")</label><select @bind="_iterations" @bind:after="SaveSettingsAsync">@foreach (var value in _iterationOptions) { <option value="@value">@value.ToString("N0")</option> }</select></div>
-        @RangeField(L("Дистанция", "Distance", "距离"), _distance, value => { _distance = value; _duelResults.Clear(); _massResults.Clear(); }, " m", 0, 100)
-        @RangeField(L("Случайный угловой бонус: 0–", "Random angle bonus: 0–", "随机角度加成：0–"), _angleMaximum, value => _angleMaximum = value, " p.p.", 0, 40)
+        <div class="field"><label for="simulation-iterations">@L("Прогонов на сценарий", "Runs per scenario", "每场景运行次数")</label><select id="simulation-iterations" @bind:get="_iterations" @bind:set="SetIterationsAsync">@foreach (var value in _iterationOptions) { <option value="@value">@value.ToString("N0")</option> }</select></div>
+        @RangeField(L("Дистанция", "Distance", "距离"), _distance, SetCombatDistance, " m", 0, SimulationRunSettings.MaximumDistanceMetres, "simulation-distance")
+        @RangeField(L("Случайный угловой бонус: 0–", "Random angle bonus: 0–", "随机角度加成：0–"), _angleMaximum, SetAngleMaximum, " p.p.", 0, 40)
         @RangeWarning(mass)
         <div class="section-title">@L("СЦЕНАРИИ БРОНИ", "ARMOUR SCENARIOS", "装甲场景")</div>
         <div class="scenario-grid"><span></span><span class="scenario-head faction-warden">Warden</span><span class="scenario-head faction-colonial">Colonial</span></div>
@@ -354,13 +519,16 @@
         {
             <div class="scenario-grid"><span class="number">#@scenario.Number</span><select value="@scenario.WardenArmourPercent" @onchange="e => UpdateScenario(scenario.Number, true, e.Value)">@foreach (var value in _armourOptions) { <option value="@value">@value %</option> }</select><select value="@scenario.ColonialArmourPercent" @onchange="e => UpdateScenario(scenario.Number, false, e.Value)">@foreach (var value in _armourOptions) { <option value="@value">@value %</option> }</select></div>
         }
-        <label class="weapon-row"><input type="checkbox" @bind="_openingShot" @bind:after="SaveSettingsAsync" /><span>@L("Бесплатный выстрел за преимущество дальности", "Free opening shot for range advantage", "射程优势免费首发")</span></label>
-        @if (mass) { <label class="weapon-row"><input type="checkbox" @bind="_massAllWeapons" @bind:after="SaveSettingsAsync" /><span>@L("Противники используют всё штатное вооружение", "Opponents use all installed weapons", "对手使用所有已安装武器")</span></label> }
+        <label class="weapon-row"><input type="checkbox" @bind:get="_openingShot" @bind:set="SetOpeningShotAsync" /><span>@L("Бесплатный выстрел за преимущество дальности", "Free opening shot for range advantage", "射程优势免费首发")</span></label>
+        @if (mass)
+        {
+            <label class="weapon-row"><input type="checkbox" checked="@MassOpponentsUseAllWeapons" disabled="@(_roster == VehicleRoster.ArmouredFightingVehicles)" @onchange="MassWeaponPolicyChanged" /><span>@L("Противники используют всё штатное вооружение", "Opponents use all installed weapons", "对手使用所有已安装武器")</span></label>
+        }
     </section>;
 
-    private RenderFragment RangeField(string label, double value, Action<double> changed, string suffix, double min = 0, double max = 100, string? elementId = null) => @<div class="field">
-        <div class="range-line"><label>@label</label><span>@value.ToString("0.#")@suffix</span></div>
-        <input id="@elementId" type="range" min="@min" max="@max" step="1" value="@value" @oninput="e => { if (double.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var parsed)) changed(parsed); }" />
+    private RenderFragment RangeField(string label, double value, Action<double> changed, string suffix, double min = 0, double max = 100, string? elementId = null, double step = 1) => @<div class="field">
+        <div class="range-line"><label for="@elementId">@label</label><span>@value.ToString("0.#")@suffix</span></div>
+        <input id="@elementId" type="range" min="@SvgNumber(min)" max="@SvgNumber(max)" step="@SvgNumber(step)" value="@SvgNumber(value)" @oninput="e => { if (double.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var parsed)) changed(parsed); }" />
     </div>;
 
     private RenderFragment CalculationProgress() => @<div>
@@ -382,7 +550,7 @@
 
     private RenderFragment DuelResultsView() => @<div class="content">
         @{ var selected = _duelResults[0].Result; }
-        <section class="panel hero"><div><div class="eyebrow">@L("РЕЗУЛЬТАТ МОДЕЛИРОВАНИЯ", "SIMULATION RESULT", "模拟结果")</div><h1>@Warden!.CommonName @L("против", "versus", "对战") @Colonial!.CommonName</h1><div class="hero-note">@_iterations.ToString("N0") @L(" прогонов на сценарий", " runs per scenario", " 次/场景")</div></div></section>
+        <section class="panel hero"><div><div class="eyebrow">@L("РЕЗУЛЬТАТ МОДЕЛИРОВАНИЯ", "SIMULATION RESULT", "模拟结果")</div><h1>@selected.Stage.FirstTank.CommonName @L("против", "versus", "对战") @selected.Stage.SecondTank.CommonName</h1><div class="hero-note">@selected.Stage.Iterations.ToString("N0") @L(" прогонов на сценарий", " runs per scenario", " 次/场景")</div></div></section>
         <section class="metric-grid"><div class="panel metric"><span class="metric-label faction-warden">WARDEN</span><span class="metric-value">@selected.FirstWinPercent.ToString("0.00")%</span></div><div class="panel metric"><span class="metric-label faction-colonial">COLONIAL</span><span class="metric-value">@selected.SecondWinPercent.ToString("0.00")%</span></div><div class="panel metric"><span class="metric-label">@L("ВЗАИМНОЕ", "MUTUAL", "同归于尽")</span><span class="metric-value">@selected.MutualDestructionPercent.ToString("0.00")%</span></div><div class="panel metric"><span class="metric-label">@L("СРЕДНЕЕ ВРЕМЯ", "AVERAGE TIME", "平均时间")</span><span class="metric-value">@selected.AverageDurationSeconds.ToString("0.0") s</span></div></section>
         <section class="panel result-bars"><div class="section-title">@L("СРАВНЕНИЕ СЦЕНАРИЕВ", "SCENARIO COMPARISON", "场景比较")</div>@foreach (var row in _duelResults) { @ScenarioBar(row, Faction.Warden) }</section>
     </div>;
@@ -394,9 +562,9 @@
         <div class="result-details">@L("Время", "Time", "时间") @row.Result.AverageDurationSeconds.ToString("0.0") s · @L("выстрелы", "shots", "射击") @row.Result.AverageShots.ToString("0.0") · @L("пробития", "penetrations", "穿透") @row.Result.AveragePenetrations.ToString("0.0") · @L("тайм-аут", "timeout", "超时") @row.Result.TimeoutPercent.ToString("0.00")%</div>
     </div>;
 
-    private RenderFragment MassResultsView() => @<div class="content">
-        <section class="metric-grid"><div class="panel metric"><span class="metric-label">@L("СРЕДНЯЯ ПОБЕДА", "AVERAGE WIN", "平均胜率")</span><span class="metric-value">@_massResults.Average(item => item.AverageSubjectWinPercent).ToString("0.00")%</span></div><div class="panel metric"><span class="metric-label">@L("ПРОТИВНИКОВ", "OPPONENTS", "对手")</span><span class="metric-value">@_massResults.Count</span></div><div class="panel metric"><span class="metric-label">@L("ВСЕГО БОЁВ", "TOTAL BATTLES", "总战斗")</span><span class="metric-value">@((_massResults.Count * _scenarios.Count * _iterations).ToString("N0"))</span></div></section>
-        <div class="mass-list">@for (var i = 0; i < _massResults.Count; i++) { var item = _massResults[i]; <section class="panel opponent-card"><div class="opponent-head"><div><span class="eyebrow">#@(i + 1)</span> <span class="opponent-title">@item.Opponent.Name</span><div class="summary">@item.Opponent.MaximumHealth.ToString("0") HP · @item.Opponent.Durability.MaximumArmour.ToString("0") @L("брони", "armour", "装甲")</div></div><strong>@item.AverageSubjectWinPercent.ToString("0.00")%</strong></div><div class="opponent-scenarios">@foreach (var scenario in item.Scenarios) { var subject = _massFaction == Faction.Warden ? scenario.Result.FirstWinPercent : scenario.Result.SecondWinPercent; var enemy = _massFaction == Faction.Warden ? scenario.Result.SecondWinPercent : scenario.Result.FirstWinPercent; <div class="mini-scenario"><strong>@ScenarioName(scenario.Scenario)</strong><div class="mini-score"><span style="color:var(--gold)">@subject.ToString("0.00")%</span><span style="color:var(--danger)">@enemy.ToString("0.00")%</span></div></div> }</div></section> }</div>
+    private RenderFragment MassResultsView(MassSimulationReport report) => @<div class="content">
+        <section class="metric-grid"><div class="panel metric"><span class="metric-label">@L("СРЕДНЯЯ ПОБЕДА", "AVERAGE WIN", "平均胜率")</span><span class="metric-value">@report.Opponents.Average(item => item.AverageSubjectWinPercent).ToString("0.00")%</span></div><div class="panel metric"><span class="metric-label">@L("ПРОТИВНИКОВ", "OPPONENTS", "对手")</span><span class="metric-value">@report.Opponents.Count</span></div><div class="panel metric"><span class="metric-label">@L("ВСЕГО БОЁВ", "TOTAL BATTLES", "总战斗")</span><span class="metric-value">@report.TotalBattles.ToString("N0")</span></div></section>
+        <div class="mass-list">@for (var i = 0; i < report.Opponents.Count; i++) { var item = report.Opponents[i]; <section class="panel opponent-card"><div class="opponent-head"><div><span class="eyebrow">#@(i + 1)</span> <span class="opponent-title">@item.Opponent.Name</span><div class="summary">@item.Opponent.MaximumHealth.ToString("0") HP · @item.Opponent.Durability.MaximumArmour.ToString("0") @L("брони", "armour", "装甲")</div></div><strong>@item.AverageSubjectWinPercent.ToString("0.00")%</strong></div><div class="opponent-scenarios">@foreach (var scenario in item.Scenarios) { <div class="mini-scenario"><strong>@ScenarioName(scenario.Scenario)</strong><div class="mini-score"><span style="color:var(--gold)">@item.SubjectWinPercent(scenario.Result).ToString("0.00")%</span><span style="color:var(--danger)">@item.OpponentWinPercent(scenario.Result).ToString("0.00")%</span></div></div> }</div></section> }</div>
     </div>;
 
     private RenderFragment ReferenceTab(string code, string label) => @<button class="tab @(_referenceTab == code ? "active" : null)" @onclick="() => _referenceTab = code">@label</button>;
@@ -429,19 +597,60 @@
         <section class="panel reference-intro"><h2>@L("Расчёт шанса пробития", "Penetration chance", "穿透概率计算")</h2><p>@L("Износ не обязательно повышает шанс сразу: используется большее из базового шанса цели и процента снятой брони, с ограничением максимальным шансом цели.", "Wear does not necessarily increase chance immediately: the greater of the target base chance and stripped-armour percentage is used, capped by the target maximum chance.", "装甲磨损不会必然立刻提高概率：取目标基础概率与已剥离装甲百分比中的较大值，并受目标最大概率限制。")</p></section>
         <section class="panel formula-card"><div class="formula">P = min(100, M × min(P₁, max(P₀, S)) + R + A)</div><div class="formula-legend"><span><b>P₀</b> — @L("базовый шанс цели", "target base chance", "目标基础概率")</span><span><b>S</b> — @L("снятая броня, %", "armour stripped, %", "已剥离装甲，%")</span><span><b>P₁</b> — @L("максимальный шанс цели", "target maximum chance", "目标最大概率")</span><span><b>M</b> — @L("множитель боеприпаса", "ammunition multiplier", "弹药倍率")</span><span><b>R</b> — @L("бонус дистанции", "range bonus", "距离加成")</span><span><b>A</b> — @L("угловой бонус", "angle bonus", "角度加成")</span></div></section>
         <section class="reference-card-grid">
-            @ReferenceCard(L("ДИСТАНЦИЯ", "RANGE", "距离"), L("Большинство пробиваемых боеприпасов получает +1 п.п. за каждый метр ближе 30 м. ARC/RPG бонуса дистанции не получает.", "Most deflectable ammunition gains +1 percentage point per metre below 30 m. ARC/RPG receives no range bonus.", "大多数可跳弹弹药在 30 米内每接近 1 米获得 +1 个百分点。ARC/RPG 没有距离加成。"))
-            @ReferenceCard(L("УГОЛ", "ANGLE", "角度"), L("Прямое попадание в борт или корму даёт примерно +30 п.п. при 45° и до +40 п.п. при 75–90°. Отдельного множителя кормы нет.", "A direct side or rear hit gives about +30 points at 45° and up to +40 at 75–90°. There is no separate rear multiplier.", "直接命中侧面或后部在 45° 时约 +30 点，在 75–90° 时最高 +40 点。后部没有独立倍率。"))
+            @ReferenceCard(L("ДИСТАНЦИЯ", "RANGE", "距离"), L("Стандартный бонус: 40 × max(0, 1 − (дистанция + 5) / 40)^1,5 п.п.; на 35 м и дальше он нулевой. Для Bolt of Zeus кривая приближённая (ниже 15 м). У ARC/RPG бонуса нет.", "Standard bonus: 40 × max(0, 1 − (distance + 5) / 40)^1.5 points; zero from 35 m onward. Bolt of Zeus has an approximate curve below 15 m. ARC/RPG has no bonus.", "标准加成：40 × max(0, 1 − (距离 + 5) / 40)^1.5 个百分点；35 米起为零。Bolt of Zeus 在 15 米以内采用近似曲线。ARC/RPG 无此加成。"))
+            @ReferenceCard(L("УГОЛ", "ANGLE", "角度"), L("Прямое попадание в борт или корму: 40 × sin(угол к поверхности) п.п. — 28,3 при 45° и 40 при 90°. Отдельного множителя кормы нет.", "Direct side or rear hit: 40 × sin(angle to surface) points — 28.3 at 45° and 40 at 90°. There is no separate rear multiplier.", "直接命中侧面或后部：40 × sin(与表面夹角) 个百分点，45° 为 28.3，90° 为 40。后部没有独立倍率。"))
             @ReferenceCard("ARC/RPG", L("Использует множитель ×2,5, но не получает ни дистанционного, ни углового бонуса.", "Uses a ×2.5 multiplier but receives neither range nor angle bonuses.", "使用 ×2.5 倍率，但不获得距离或角度加成。"))
         </section>
     </div>;
 
-    private RenderFragment AmmunitionReference() => @<section class="panel table-wrap"><table><thead><tr><th>@L("Боеприпас", "Ammunition", "弹药")</th><th>@L("Урон", "Damage", "伤害")</th><th>@L("Тип урона", "Damage type", "伤害类型")</th><th>@L("Множитель", "Multiplier", "倍率")</th><th>@L("Дистанция", "Range", "距离")</th><th>@L("Угол", "Angle", "角度")</th><th>Tank Armour</th><th>@L("Износ", "Wear", "磨损")</th><th>@L("Модули", "Subsystems", "模块")</th></tr></thead><tbody>@foreach (var ammo in AmmunitionCatalog.All) { <tr><td><a class="entity-link" href="@AmmoWiki(ammo)" target="_blank" rel="noopener noreferrer"><img class="damage-icon" src="@DamageIcon(ammo.DamageType)" alt="" />@ammo.Name</a></td><td>@(ammo.MinimumRawDamage == ammo.MaximumRawDamage ? ammo.MaximumRawDamage.ToString("0") : $"{ammo.MinimumRawDamage:0}–{ammo.MaximumRawDamage:0}")</td><td><a class="entity-link" href="@DamageTypeWiki(ammo.DamageType)" target="_blank" rel="noopener noreferrer"><img class="damage-icon" src="@DamageIcon(ammo.DamageType)" alt="" />@DamageName(ammo.DamageType)</a></td><td>@(ammo.RequiresTankArmourPenetration ? ammo.PenetrationMultiplier.ToString("0.##") + "×" : "—")</td><td>@YesNo(ammo.ReceivesRangeBonus)</td><td>@YesNo(ammo.ReceivesAngleBonus)</td><td>@(ammo.RequiresTankArmourPenetration ? L("Проверяет", "Checks", "检查") : L("Обходит", "Bypasses", "绕过"))</td><td>@YesNo(ammo.DegradesTankArmour)</td><td>@YesNo(ammo.CanDisableSubsystems)</td></tr> }</tbody></table></section>;
+    private RenderFragment AmmunitionReference() => @<section class="panel table-wrap"><table><thead><tr><th>@L("Боеприпас", "Ammunition", "弹药")</th><th>@L("Урон", "Damage", "伤害")</th><th>@L("Тип урона", "Damage type", "伤害类型")</th><th>@L("Множитель", "Multiplier", "倍率")</th><th>@L("Бонус дистанции", "Range bonus", "距离加成")</th><th>@L("Угол", "Angle", "角度")</th><th>Tank Armour</th><th>@L("Износ", "Wear", "磨损")</th><th>@L("Модули", "Subsystems", "模块")</th></tr></thead><tbody>@foreach (var ammo in AmmunitionCatalog.All) { <tr><td><a class="entity-link" href="@AmmoWiki(ammo)" target="_blank" rel="noopener noreferrer"><img class="damage-icon" src="@DamageIcon(ammo.DamageType)" alt="" />@ammo.Name</a></td><td>@(ammo.MinimumRawDamage == ammo.MaximumRawDamage ? ammo.MaximumRawDamage.ToString("0") : $"{ammo.MinimumRawDamage:0}–{ammo.MaximumRawDamage:0}")</td><td><a class="entity-link" href="@DamageTypeWiki(ammo.DamageType)" target="_blank" rel="noopener noreferrer"><img class="damage-icon" src="@DamageIcon(ammo.DamageType)" alt="" />@DamageName(ammo.DamageType)</a></td><td>@(ammo.RequiresTankArmourPenetration ? ammo.PenetrationMultiplier.ToString("0.##") + "×" : "—")</td><td>@(ammo.ReceivesRangeBonus ? $"< {ammo.RangeBonusStartMetres:0.#} m" : "—")</td><td>@YesNo(ammo.ReceivesAngleBonus)</td><td>@(ammo.RequiresTankArmourPenetration ? L("Проверяет", "Checks", "检查") : L("Обходит", "Bypasses", "绕过"))</td><td>@YesNo(ammo.DegradesTankArmour)</td><td>@YesNo(ammo.CanDisableSubsystems)</td></tr> }</tbody></table></section>;
 
     private RenderFragment ResistanceReference() => @<section class="panel table-wrap"><table><thead><tr><th>@L("Тип урона", "Damage type", "伤害类型")</th>@foreach (var profile in ResistanceCatalog.All) { <th>@profile.Name</th> }</tr></thead><tbody>@foreach (var type in Enum.GetValues<DamageType>()) { <tr><td><a class="entity-link" href="@DamageTypeWiki(type)" target="_blank" rel="noopener noreferrer"><img class="damage-icon" src="@DamageIcon(type)" alt="" />@DamageName(type)</a></td>@foreach (var profile in ResistanceCatalog.All) { <td>@Percent(profile.GetDamageTakenMultiplier(type) * 100)</td> }</tr> }</tbody></table></section>;
 
-    private RenderFragment VehicleReference() => @<section class="panel table-wrap"><table><thead><tr><th>@L("Техника", "Vehicle", "车辆")</th><th>@L("Фракция", "Faction", "阵营")</th><th>@L("Класс", "Class", "类别")</th><th>@L("Дальность", "Range", "射程")</th><th>HP</th><th>@L("Броня", "Armour", "装甲")</th><th>@L("Пробитие", "Penetration", "穿透")</th><th>@L("Сопротивление", "Resistance", "抗性")</th></tr></thead><tbody>@foreach (var vehicle in _allVehicles.OrderBy(v => v.Name)) { <tr><td><a class="entity-link" href="@VehicleSource(vehicle)" target="_blank" rel="noopener noreferrer">@vehicle.Name</a></td><td class="@(vehicle.Faction == Faction.Warden ? "faction-warden" : "faction-colonial")">@vehicle.Faction</td><td>@VehicleClass(vehicle)</td><td>@WeaponRange(vehicle)</td><td>@vehicle.MaximumHealth.ToString("0")</td><td>@vehicle.Durability.MaximumArmour.ToString("0")</td><td>@vehicle.Durability.BasePenetrationChancePercent.ToString("0.#")–@vehicle.Durability.MaximumPenetrationChancePercent.ToString("0.#")%</td><td>@vehicle.Resistances.Name</td></tr> }</tbody></table></section>;
+    private RenderFragment VehicleReference() => @<div class="reference-stack">
+        <section class="panel table-wrap">
+            <table>
+                <thead><tr><th>@L("Техника", "Vehicle", "车辆")</th><th>@L("Фракция", "Faction", "阵营")</th><th>@L("Класс", "Class", "类别")</th><th>@L("Дальность", "Range", "射程")</th><th>HP</th><th>@L("Броня", "Armour", "装甲")</th><th>@L("Пробитие", "Penetration", "穿透")</th><th>@L("Сопротивление", "Resistance", "抗性")</th></tr></thead>
+                <tbody>
+                    @foreach (var vehicle in _allVehicles.OrderBy(v => v.Name))
+                    {
+                        <tr><td><a class="entity-link" href="@VehicleSource(vehicle)" target="_blank" rel="noopener noreferrer">@vehicle.Name</a></td><td class="@FactionClass(vehicle.Faction)">@vehicle.Faction</td><td>@VehicleClass(vehicle)</td><td>@WeaponRange(vehicle)</td><td>@vehicle.MaximumHealth.ToString("0")</td><td>@vehicle.Durability.MaximumArmour.ToString("0")</td><td>@vehicle.Durability.BasePenetrationChancePercent.ToString("0.#")–@vehicle.Durability.MaximumPenetrationChancePercent.ToString("0.#")%</td><td>@vehicle.Resistances.Name</td></tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+        <section class="panel table-wrap">
+            <h2>@L("Новая наземная техника", "New land vehicles", "新增陆地载具")</h2>
+            <p class="summary">@L("Справочные данные 1.68. Для зенитных танков параметры Tank Armour и стрельбы по наземным целям ещё уточняются.", "1.68 reference data. Tank Armour and ground-fire stats for the anti-aircraft tanks are still pending.", "1.68 参考数据。防空坦克的坦克装甲及对地射击参数仍待确认。")</p>
+            <table>
+                <thead><tr><th>@L("Техника", "Vehicle", "车辆")</th><th>@L("Фракция", "Faction", "阵营")</th><th>@L("Класс", "Class", "类别")</th><th>HP</th><th>@L("Обездвиживание ниже", "Disabled below", "低于此值失能")</th><th>@L("Сопротивление", "Resistance", "抗性")</th><th>@L("Вооружение", "Armament", "武器")</th></tr></thead>
+                <tbody>
+                    @foreach (var vehicle in LandVehicleReferenceCatalog.All)
+                    {
+                        <tr>
+                            <td><a class="entity-link" href="@vehicle.Source" target="_blank" rel="noopener noreferrer">@vehicle.Name</a></td>
+                            <td class="@FactionClass(vehicle.Faction)">@(vehicle.Faction?.ToString() ?? L("Обе фракции", "Both factions", "双方阵营"))</td>
+                            <td>@ReferenceVehicleClass(vehicle.Class)</td>
+                            <td>@vehicle.MaximumHealth.ToString("0")</td>
+                            <td>@(vehicle.DisableThresholdPercent.ToString("P0"))</td>
+                            <td>@ResistanceCatalog.Get(vehicle.ResistanceType).Name</td>
+                            <td>@(vehicle.GroundWeapon is { } gun ? $"{gun} · {vehicle.AntiAircraftWeapon}" : L("Нет штатного вооружения", "No standard armament", "无标准武装"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    </div>;
 
-    private RenderFragment FieldReference() => @<section class="panel table-wrap"><table><thead><tr><th>@L("Полевое орудие", "Field weapon", "野战武器")</th><th>@L("Фракция", "Faction", "阵营")</th><th>@L("Класс", "Class", "类别")</th><th>@L("Орудие", "Weapon", "武器")</th><th>@L("Дальность", "Range", "射程")</th><th>@L("Боеприпас", "Ammunition", "弹药")</th></tr></thead><tbody>@foreach (var field in FieldWeaponCatalog.All) { <tr><td><a class="entity-link" href="@field.Source" target="_blank" rel="noopener noreferrer">@field.Name</a></td><td class="@(field.Faction == Faction.Warden ? "faction-warden" : "faction-colonial")">@field.Faction</td><td>@field.Class</td><td>@field.Weapon.Name</td><td>@field.Weapon.MinimumRangeMetres.ToString("0.#")–@field.Weapon.MaximumRangeMetres.ToString("0.#") m</td><td>@string.Join(" / ", field.Weapon.CompatibleAmmunition.Select(a => a.Name))</td></tr> }</tbody></table></section>;
+    private string ReferenceVehicleClass(LandVehicleReferenceClass type) => type switch
+    {
+        LandVehicleReferenceClass.AntiAircraftBattleTank => L("Зенитный боевой танк", "Anti-aircraft battle tank", "防空重型坦克"),
+        LandVehicleReferenceClass.SignalJammerMotorcycle => L("Мотоцикл с радиоглушителем", "Signal jammer motorcycle", "信号干扰摩托车"),
+        LandVehicleReferenceClass.ConcreteTruck => L("Бетоновоз", "Concrete truck", "混凝土运输车"),
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+
+    private RenderFragment FieldReference() => @<section class="panel table-wrap"><table><thead><tr><th>@L("Полевое орудие", "Field weapon", "野战武器")</th><th>@L("Фракция", "Faction", "阵营")</th><th>@L("Класс", "Class", "类别")</th><th>@L("Орудие", "Weapon", "武器")</th><th>@L("Дальность", "Range", "射程")</th><th>@L("Боеприпас", "Ammunition", "弹药")</th></tr></thead><tbody>@foreach (var field in FieldWeaponCatalog.All) { <tr><td><a class="entity-link" href="@field.Source" target="_blank" rel="noopener noreferrer">@field.Name</a></td><td class="@(field.Faction == Faction.Warden ? "faction-warden" : "faction-colonial")">@field.Faction</td><td>@field.Class</td><td>@field.Weapon.Name</td><td>@LabWeaponRange(field.Weapon)</td><td>@string.Join(" / ", field.Weapon.CompatibleAmmunition.Select(a => a.Name))</td></tr> }</tbody></table></section>;
 
     private RenderFragment SystemsReference() => @<div class="reference-stack">
         <section class="panel reference-intro"><h2>@L("Модули, состояния и темп боя", "Subsystems, states, and combat tempo", "模块、状态与战斗节奏")</h2><p>@L("Модули отключаются отдельно от общего здоровья и требуют попадания в соответствующую зону подходящим типом боеприпаса.", "Subsystems are disabled separately from total health and require an eligible hit on the corresponding zone.", "模块与总生命值分开失能，需要合适弹药命中对应区域。")</p></section>
@@ -458,6 +667,8 @@
     private RenderFragment SourcesReference() => @<div class="reference-stack">
         <section class="panel reference-intro"><h2>@L("Первоисточники и проверка данных", "Primary sources and verification", "主要来源与数据核对")</h2><p>@L("Числовые таблицы строятся из текущего каталога симулятора. Игровые правила сверены с Official Foxhole Wiki; ссылки открываются в новой вкладке.", "Numeric tables are generated from the simulator catalogue. Game rules are checked against the Official Foxhole Wiki; links open in a new tab.", "数值表格由模拟器目录生成。游戏规则依据 Foxhole 官方 Wiki 核对；链接会在新标签页打开。")</p></section>
         <section class="source-grid">
+            @SourceCard("Engines of War", "https://www.foxholegame.com/post/update-68-dev-branch-released", L("Изменения баланса и экипажа в 1.68.", "1.68 vehicle balance and crew changes.", "1.68 载具平衡及乘员改动。"))
+            @SourceCard("White Ember Bomblet", "https://foxhole.wiki.gg/wiki/White_Ember_Bomblet", L("Боеприпас Manticore Mortar. Урон облака и его длительность пока не моделируются.", "Manticore Mortar ammunition. Cloud damage and duration are not modelled yet.", "Manticore Mortar 弹药。暂未模拟烟云伤害和持续时间。"))
             @SourceCard("Tank Armour", "https://foxhole.wiki.gg/wiki/Tank_Armour", L("Целостность брони, рикошеты и износ.", "Armour integrity, deflection, and wear.", "装甲完整度、跳弹与磨损。"))
             @SourceCard("Vehicle Penetration Chance", "https://foxhole.wiki.gg/wiki/Vehicle_Penetration_Chance", L("Шансы, дистанция и углы.", "Chances, range, and angles.", "概率、距离与角度。"))
             @SourceCard("Ammunition", "https://foxhole.wiki.gg/wiki/Ammunition", L("Снаряды, ракеты, гранаты и урон.", "Shells, rockets, grenades, and damage.", "炮弹、火箭、榴弹与伤害。"))
@@ -519,23 +730,28 @@
 
     private async Task RunDuelAsync()
     {
-        if (Warden is null || Colonial is null) return;
-        var first = FilterVehicle(Warden, _duelWeapons);
-        var second = FilterVehicle(Colonial, _duelWeapons);
+        if (_busy || Warden is not { } warden || Colonial is not { } colonial) return;
+        var first = FilterVehicle(warden, _duelWeapons);
+        var second = FilterVehicle(colonial, _duelWeapons);
         if (first.InstalledWeapons.Count == 0 && second.InstalledWeapons.Count == 0) { _status = L("У обеих машин нет выбранного вооружения", "Neither vehicle has a selected weapon", "双方都没有选择武器"); return; }
-        _busy = true; _duelResults.Clear(); _progress = 0; _progressText = $"0 / {_iterations * _scenarios.Count:N0}"; StateHasChanged(); await Task.Delay(1);
+        var run = CaptureRunSettings();
+        var results = new List<DuelScenarioResult>(run.Scenarios.Count);
+        var totalBattles = (long)run.Iterations * run.Scenarios.Count;
+        _duelResults = [];
         try
         {
-            for (var index = 0; index < _scenarios.Count; index++)
+            await BeginCalculationAsync(totalBattles);
+            for (var index = 0; index < run.Scenarios.Count; index++)
             {
-                var scenario = _scenarios[index];
+                var scenario = run.Scenarios[index];
                 var scenarioIndex = index;
                 var result = await RunStageResponsiveAsync(
-                    CreateStage(first, second, scenario, index),
-                    fraction => ReportSimulationProgress(scenarioIndex + fraction, _scenarios.Count));
-                _duelResults.Add(new DuelScenarioResult(scenario, result));
+                    run.CreateStage(first, second, scenario, index),
+                    fraction => ReportSimulationProgress(scenarioIndex + fraction, run.Scenarios.Count, totalBattles));
+                results.Add(new DuelScenarioResult(scenario, result));
             }
-            _status = L("Готово", "Completed", "完成") + $": {_iterations * _scenarios.Count:N0}";
+            _duelResults = results;
+            _status = L("Готово", "Completed", "完成") + $": {totalBattles:N0}";
         }
         catch (Exception exception) { _status = exception.Message; }
         finally { _busy = false; await SaveSettingsAsync(); }
@@ -543,38 +759,56 @@
 
     private async Task RunMassAsync()
     {
-        if (MassSubject is null) return;
-        var subject = FilterVehicle(MassSubject, _massWeapons);
+        if (_busy || MassSubject is not { } selectedSubject) return;
+        var subject = FilterVehicle(selectedSubject, _massWeapons);
         if (subject.InstalledWeapons.Count == 0) { _status = L("У исследуемой машины нет выбранного вооружения", "The subject has no selected weapon", "测试车辆没有选择武器"); return; }
-        _busy = true; _massResults.Clear(); _progress = 0; StateHasChanged(); await Task.Delay(1);
+        var opponents = MassOpponents;
+        if (opponents.Count == 0) return;
+        var opponentFaction = subject.Faction == Faction.Warden ? Faction.Colonial : Faction.Warden;
+        var run = CaptureRunSettings(MassOpponentsUseAllWeapons ? null : opponentFaction);
+        var totalStages = opponents.Count * run.Scenarios.Count;
+        var totalBattles = (long)totalStages * run.Iterations;
+        var results = new List<MassOpponentResult>(opponents.Count);
+        _massReport = null;
         try
         {
-            var opponents = MassOpponents;
-            var totalStages = opponents.Count * _scenarios.Count;
-            _progressText = $"0 / {totalStages * _iterations:N0}";
+            await BeginCalculationAsync(totalBattles);
             for (var opponentIndex = 0; opponentIndex < opponents.Count; opponentIndex++)
             {
                 var opponent = opponents[opponentIndex];
-                var rows = new List<DuelScenarioResult>();
-                for (var scenarioIndex = 0; scenarioIndex < _scenarios.Count; scenarioIndex++)
+                var warden = subject.Faction == Faction.Warden ? subject : opponent;
+                var colonial = subject.Faction == Faction.Colonial ? subject : opponent;
+                var rows = new List<DuelScenarioResult>(run.Scenarios.Count);
+                for (var scenarioIndex = 0; scenarioIndex < run.Scenarios.Count; scenarioIndex++)
                 {
-                    var warden = _massFaction == Faction.Warden ? subject : opponent;
-                    var colonial = _massFaction == Faction.Colonial ? subject : opponent;
-                    var completedStages = opponentIndex * _scenarios.Count + scenarioIndex;
+                    var scenario = run.Scenarios[scenarioIndex];
+                    var completedStages = opponentIndex * run.Scenarios.Count + scenarioIndex;
                     var result = await RunStageResponsiveAsync(
-                        CreateStage(warden, colonial, _scenarios[scenarioIndex], opponentIndex * 10 + scenarioIndex, mass: true),
-                        fraction => ReportSimulationProgress(completedStages + fraction, totalStages));
-                    rows.Add(new DuelScenarioResult(_scenarios[scenarioIndex], result));
+                        run.CreateStage(warden, colonial, scenario, opponentIndex * 10 + scenarioIndex),
+                        fraction => ReportSimulationProgress(completedStages + fraction, totalStages, totalBattles));
+                    rows.Add(new DuelScenarioResult(scenario, result));
                 }
-                var average = rows.Average(row => _massFaction == Faction.Warden ? row.Result.FirstWinPercent : row.Result.SecondWinPercent);
-                _massResults.Add(new MassOpponentResult(opponent, rows, average));
-                StateHasChanged();
+                results.Add(new MassOpponentResult(opponent, rows, subject.Faction));
             }
-            _massResults = _massResults.OrderByDescending(item => item.AverageSubjectWinPercent).ToList();
-            _status = L("Готово", "Completed", "完成") + $": {opponents.Count * _scenarios.Count * _iterations:N0}";
+            _massReport = new MassSimulationReport(subject, run.Iterations,
+                results.OrderByDescending(item => item.AverageSubjectWinPercent).ToArray());
+            _status = L("Готово", "Completed", "完成") + $": {_massReport.TotalBattles:N0}";
         }
         catch (Exception exception) { _status = exception.Message; }
         finally { _busy = false; await SaveSettingsAsync(); }
+    }
+
+    private SimulationRunSettings CaptureRunSettings(Faction? restrictedFaction = null) =>
+        new(_iterations, _distance, _angleMaximum, _openingShot, _scenarios.ToArray(), restrictedFaction);
+
+    private async Task BeginCalculationAsync(long totalBattles)
+    {
+        _busy = true;
+        _progress = 0;
+        _progressText = $"0 / {totalBattles:N0}";
+        _status = L("Идёт расчёт", "Calculating", "计算中");
+        StateHasChanged();
+        await Task.Delay(1);
     }
 
     private async Task<BatchSimulationResult> RunStageResponsiveAsync(
@@ -605,11 +839,11 @@
         return MergeBatchResults(stage, partials);
     }
 
-    private void ReportSimulationProgress(double completedStages, int totalStages)
+    private void ReportSimulationProgress(double completedStages, int totalStages, long totalBattles)
     {
         var fraction = Math.Clamp(completedStages / totalStages, 0, 1);
         _progress = fraction * 100;
-        _progressText = $"{Math.Min((long)Math.Round(fraction * totalStages * _iterations), (long)totalStages * _iterations):N0} / {(long)totalStages * _iterations:N0}";
+        _progressText = $"{(long)Math.Round(fraction * totalBattles):N0} / {totalBattles:N0}";
     }
 
     private static BatchSimulationResult MergeBatchResults(
@@ -660,20 +894,6 @@
         }) / wins;
     }
 
-    private SimpleSimulationStage CreateStage(IArmouredCombatVehicleProfile warden, IArmouredCombatVehicleProfile colonial, ArmourScenario scenario, int seedOffset, bool mass = false)
-    {
-        var firstWeapon = warden.InstalledWeapons.FirstOrDefault();
-        var secondWeapon = colonial.InstalledWeapons.FirstOrDefault();
-        return new SimpleSimulationStage
-        {
-            Name = $"Web #{scenario.Number}", FirstTank = warden, FirstWeaponName = firstWeapon?.Name, FirstAmmunition = firstWeapon?.CompatibleAmmunition[0], SecondTank = colonial, SecondWeaponName = secondWeapon?.Name, SecondAmmunition = secondWeapon?.CompatibleAmmunition[0], UseAllTankWeapons = true,
-            FirstArmouredCombatAmmunitionOnly = mass && _massFaction == Faction.Colonial && !_massAllWeapons,
-            SecondArmouredCombatAmmunitionOnly = mass && _massFaction == Faction.Warden && !_massAllWeapons,
-            CombatDistanceMetres = _distance, FirstInitialArmourPercent = scenario.WardenArmourPercent, SecondInitialArmourPercent = scenario.ColonialArmourPercent,
-            AngleBonusRangePercent = new DoubleRange(0, _angleMaximum), GrantLongerRangeOpeningShot = _openingShot, Iterations = _iterations, RandomSeed = 26_072_026 + seedOffset, TickSeconds = 300, MaximumDuelDurationSeconds = 300
-        };
-    }
-
     private IArmouredCombatVehicleProfile FilterVehicle(IArmouredCombatVehicleProfile source, HashSet<string> selected)
     {
         var weapons = source.InstalledWeapons.Where(weapon => selected.Contains(WeaponKey(source, weapon))).ToArray();
@@ -685,18 +905,16 @@
         };
     }
 
-    private async Task ExportDuelAsync() => await DownloadCsvAsync(_duelResults.Select(row => CsvRow(Warden!, Colonial!, row)));
-    private async Task ExportMassAsync()
-    {
-        var rows = _massResults.SelectMany(item => item.Scenarios.Select(s => _massFaction == Faction.Warden ? CsvRow(MassSubject!, item.Opponent, s) : CsvRow(item.Opponent, MassSubject!, s)));
-        await DownloadCsvAsync(rows);
-    }
+    private Task ExportDuelAsync() => _busy || _duelResults.Count == 0
+        ? Task.CompletedTask : DownloadCsvAsync(_duelResults.Select(CsvRow));
+    private Task ExportMassAsync() => _busy || _massReport is not { } report
+        ? Task.CompletedTask : DownloadCsvAsync(report.Opponents.SelectMany(item => item.Scenarios).Select(CsvRow));
     private async Task DownloadCsvAsync(IEnumerable<string> rows)
     {
         var content = "sep=;\r\nWarden;Colonial;Scenario;WardenArmour;ColonialArmour;Iterations;WardenWins;ColonialWins;Mutual;Timeout;AverageSeconds;AverageShots;AveragePenetrations\r\n" + string.Join("\r\n", rows);
         await JS.InvokeVoidAsync("foxholeLab.downloadText", $"foxhole-combat-lab-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv", content, "text/csv;charset=utf-8");
     }
-    private static string CsvRow(IArmouredCombatVehicleProfile warden, IArmouredCombatVehicleProfile colonial, DuelScenarioResult row) => string.Join(';', Csv(warden.Name), Csv(colonial.Name), Csv($"{row.Scenario.WardenArmourPercent}/{row.Scenario.ColonialArmourPercent}"), row.Scenario.WardenArmourPercent, row.Scenario.ColonialArmourPercent, row.Result.Stage.Iterations, row.Result.FirstWins, row.Result.SecondWins, row.Result.MutualDestructions, row.Result.Timeouts, I(row.Result.AverageDurationSeconds), I(row.Result.AverageShots), I(row.Result.AveragePenetrations));
+    private static string CsvRow(DuelScenarioResult row) => string.Join(';', Csv(row.Result.Stage.FirstTank.Name), Csv(row.Result.Stage.SecondTank.Name), Csv($"{row.Scenario.WardenArmourPercent}/{row.Scenario.ColonialArmourPercent}"), row.Scenario.WardenArmourPercent, row.Scenario.ColonialArmourPercent, row.Result.Stage.Iterations, row.Result.FirstWins, row.Result.SecondWins, row.Result.MutualDestructions, row.Result.Timeouts, I(row.Result.AverageDurationSeconds), I(row.Result.AverageShots), I(row.Result.AveragePenetrations));
     private static string Csv(string value)
     {
         const char quote = (char)34;
@@ -717,7 +935,28 @@
     private IArmouredCombatVehicleProfile? Warden => _allVehicles.FirstOrDefault(v => v.Name == _wardenName);
     private IArmouredCombatVehicleProfile? Colonial => _allVehicles.FirstOrDefault(v => v.Name == _colonialName);
     private IArmouredCombatVehicleProfile? MassSubject => _allVehicles.FirstOrDefault(v => v.Name == _massSubjectName);
-    private IArmouredCombatVehicleProfile LabTarget => _allVehicles.First(v => v.Name == _labTargetName);
+    private IReadOnlyList<ICombatTargetProfile> LabTargets => LaboratoryTargetCatalog.Get(_labTargetCategory);
+    private ICombatTargetProfile LabTarget => LabTargets.First(v => v.Name == _labTargetName);
+    private void LabTargetCategoryChanged() => _labTargetName = LabTargets[0].Name;
+
+    private string LabTargetCategoryName(LaboratoryTargetCategory category) => category switch
+    {
+        LaboratoryTargetCategory.Tanks => L("Танки", "Tanks", "坦克"),
+        LaboratoryTargetCategory.OtherVehicles => L("Другая наземная техника", "Other land vehicles", "其他陆地载具"),
+        LaboratoryTargetCategory.FieldWeapons => L("Полевые орудия", "Field weapons", "野战武器"),
+        LaboratoryTargetCategory.SmallShips => L("Малые суда", "Small ships", "小型舰船"),
+        _ => throw new ArgumentOutOfRangeException(nameof(category))
+    };
+
+    private static Faction? LabTargetFaction(ICombatTargetProfile target) => target switch
+    {
+        IArmouredCombatVehicleProfile vehicle => vehicle.Faction,
+        LandVehicleReference vehicle => vehicle.Faction,
+        UnarmouredLandVehicleTarget vehicle => vehicle.Faction,
+        FieldWeaponProfile weapon => weapon.Faction,
+        SmallShipProfile ship => ship.Faction,
+        _ => null
+    };
     private IReadOnlyList<IArmouredCombatVehicleProfile> LabAttackerVehicles => _allVehicles.Where(vehicle => vehicle.InstalledWeapons.Count > 0).ToArray();
     private IArmouredCombatVehicleProfile LabAttacker => LabAttackerVehicles.FirstOrDefault(vehicle => vehicle.Name == _labAttackerName) ?? LabAttackerVehicles.First();
 
@@ -731,14 +970,110 @@
     }
     private static void AddDefaultWeapons(IArmouredCombatVehicleProfile? vehicle, HashSet<string> target) { if (vehicle is null) return; foreach (var weapon in vehicle.InstalledWeapons) target.Add(WeaponKey(vehicle, weapon)); }
     private static string WeaponKey(IArmouredCombatVehicleProfile vehicle, WeaponProfile weapon) => vehicle.Name + "\u001f" + weapon.Name;
-    private void ToggleWeapon(HashSet<string> target, string key, bool selected) { if (selected) target.Add(key); else target.Remove(key); _duelResults.Clear(); _massResults.Clear(); }
-    private async Task RosterChanged() { EnsureSelections(); _duelResults.Clear(); _massResults.Clear(); await SaveSettingsAsync(); }
-    private Task MassFactionChanged() { EnsureSelections(); _massResults.Clear(); return SaveSettingsAsync(); }
-    private Task MassSubjectChanged() { AddDefaultWeapons(MassSubject, _massWeapons); _massResults.Clear(); return Task.CompletedTask; }
-    private void DuelVehicleChanged(Faction faction, string? name) { if (faction == Faction.Warden) _wardenName = name; else _colonialName = name; AddDefaultWeapons(faction == Faction.Warden ? Warden : Colonial, _duelWeapons); _duelResults.Clear(); }
-    private void UpdateScenario(int number, bool warden, object? raw) { if (!int.TryParse(raw?.ToString(), out var value)) return; var index = _scenarios.FindIndex(s => s.Number == number); var old = _scenarios[index]; _scenarios[index] = warden ? old with { WardenArmourPercent = value } : old with { ColonialArmourPercent = value }; _duelResults.Clear(); _massResults.Clear(); _ = SaveSettingsAsync(); }
+    private void InvalidateSimulationResults()
+    {
+        _duelResults = [];
+        _massReport = null;
+        _status = L("Готово", "Ready", "就绪");
+    }
+
+    private void ToggleWeapon(HashSet<string> target, string key, bool selected)
+    {
+        if (_busy) return;
+        if (selected ? target.Add(key) : target.Remove(key))
+            InvalidateSimulationResults();
+    }
+
+    private async Task SetRosterAsync(VehicleRoster roster)
+    {
+        if (_busy || roster == _roster) return;
+        _roster = roster;
+        EnsureSelections();
+        InvalidateSimulationResults();
+        await SaveSettingsAsync();
+    }
+
+    private async Task SetMassFactionAsync(Faction faction)
+    {
+        if (_busy || faction == _massFaction) return;
+        _massFaction = faction;
+        EnsureSelections();
+        _massReport = null;
+        _status = L("Готово", "Ready", "就绪");
+        await SaveSettingsAsync();
+    }
+
+    private async Task SetIterationsAsync(int iterations)
+    {
+        if (_busy || iterations == _iterations || !_iterationOptions.Contains(iterations)) return;
+        _iterations = iterations;
+        InvalidateSimulationResults();
+        await SaveSettingsAsync();
+    }
+
+    private void SetCombatDistance(double distance)
+    {
+        if (_busy || distance == _distance) return;
+        _distance = distance;
+        InvalidateSimulationResults();
+    }
+
+    private void SetAngleMaximum(double angle)
+    {
+        if (_busy || angle == _angleMaximum) return;
+        _angleMaximum = angle;
+        InvalidateSimulationResults();
+    }
+
+    private async Task SetOpeningShotAsync(bool enabled)
+    {
+        if (_busy || enabled == _openingShot) return;
+        _openingShot = enabled;
+        InvalidateSimulationResults();
+        await SaveSettingsAsync();
+    }
+
+    private bool MassOpponentsUseAllWeapons => _massAllWeapons || _roster == VehicleRoster.ArmouredFightingVehicles;
+    private async Task MassWeaponPolicyChanged(ChangeEventArgs args)
+    {
+        if (_busy || _roster == VehicleRoster.ArmouredFightingVehicles) return;
+        _massAllWeapons = args.Value is true;
+        _massReport = null;
+        _status = L("Готово", "Ready", "就绪");
+        await SaveSettingsAsync();
+    }
+    private void SetMassSubject(string? name)
+    {
+        if (_busy || name == _massSubjectName) return;
+        _massSubjectName = name;
+        AddDefaultWeapons(MassSubject, _massWeapons);
+        _massReport = null;
+        _status = L("Готово", "Ready", "就绪");
+    }
+
+    private void DuelVehicleChanged(Faction faction, string? name)
+    {
+        if (_busy || name == (faction == Faction.Warden ? _wardenName : _colonialName)) return;
+        if (faction == Faction.Warden) _wardenName = name;
+        else _colonialName = name;
+        AddDefaultWeapons(faction == Faction.Warden ? Warden : Colonial, _duelWeapons);
+        _duelResults = [];
+        _status = L("Готово", "Ready", "就绪");
+    }
+
+    private async Task UpdateScenario(int number, bool warden, object? raw)
+    {
+        if (_busy || !int.TryParse(raw?.ToString(), out var value) || !_armourOptions.Contains(value)) return;
+        var index = _scenarios.FindIndex(s => s.Number == number);
+        if (index < 0) return;
+        var old = _scenarios[index];
+        _scenarios[index] = warden ? old with { WardenArmourPercent = value } : old with { ColonialArmourPercent = value };
+        InvalidateSimulationResults();
+        await SaveSettingsAsync();
+    }
     private void ToggleReference()
     {
+        if (_busy) return;
         if (_mode == WebMode.Reference)
         {
             _mode = _lastCombatMode;
@@ -754,7 +1089,7 @@
 
     private async Task ModeChangedAsync(ChangeEventArgs args)
     {
-        if (!Enum.TryParse<WebMode>(args.Value?.ToString(), out var mode))
+        if (_busy || !Enum.TryParse<WebMode>(args.Value?.ToString(), out var mode))
             return;
 
         _mode = mode;
@@ -778,46 +1113,111 @@
         if (first is null || second is null) return string.Empty; var engagement = EngagementDistance(first, second, false);
         return engagement >= _distance - .001 ? string.Empty : L($"{_distance:0} м — старт встречи. После выстрела за дальность бой продолжится примерно с {engagement:0.#} м.", $"{_distance:0} m is the encounter start. After the range shot, combat continues at about {engagement:0.#} m.", $"{_distance:0} 米为交战起始距离。射程优势射击后，战斗约在 {engagement:0.#} 米继续。") ;
     }
-    private double EngagementDistance(IArmouredCombatVehicleProfile first, IArmouredCombatVehicleProfile second, bool mass) { var a = SelectedMaximumRange(first, first == MassSubject ? _massWeapons : _duelWeapons, false); var b = SelectedMaximumRange(second, _duelWeapons, mass && !_massAllWeapons); var limit = a is null ? b : b is null ? a : Math.Min(a.Value, b.Value); return Math.Min(_distance, limit ?? _distance); }
-    private static double? SelectedMaximumRange(IArmouredCombatVehicleProfile vehicle, HashSet<string> selection, bool armourOnly) { var weapons = vehicle.InstalledWeapons.Where(w => selection.Count == 0 || selection.Contains(WeaponKey(vehicle, w))).Where(w => !armourOnly || w.CompatibleAmmunition.Any(a => a.IsArmouredCombatAmmunition)).ToArray(); return weapons.Length == 0 ? null : weapons.Max(w => w.MaximumRangeMetres); }
+    private double EngagementDistance(IArmouredCombatVehicleProfile first, IArmouredCombatVehicleProfile second, bool mass) { var a = SelectedMaximumRange(first, mass ? _massWeapons : _duelWeapons, false); var b = SelectedMaximumRange(second, mass ? null : _duelWeapons, mass && !MassOpponentsUseAllWeapons); var limit = a is null ? b : b is null ? a : Math.Min(a.Value, b.Value); return Math.Min(_distance, limit ?? _distance); }
+    private static double? SelectedMaximumRange(IArmouredCombatVehicleProfile vehicle, HashSet<string>? selection, bool armourOnly) { var weapons = vehicle.InstalledWeapons.Where(w => selection is null || selection.Contains(WeaponKey(vehicle, w))).Where(w => !armourOnly || w.CompatibleAmmunition.Any(a => a.IsArmouredCombatAmmunition)).ToArray(); return weapons.Length == 0 ? null : weapons.Max(w => w.MaximumRangeMetres); }
 
+    private AircraftProfile LabAircraft => AircraftCatalog.All.Single(aircraft => aircraft.Name == _labAircraftName);
     private IReadOnlyList<LabSourceOption> LabSources(string type) => type switch
     {
         "tank" => LabAttacker.InstalledWeapons.SelectMany(w => w.CompatibleAmmunition.Select(a => new LabSourceOption($"tank:{LabAttacker.Name}:{w.Name}:{a.Name}", $"{w.Name} · {a.Name}", a, w, LabAttacker.Faction, VehicleSource(LabAttacker)))).ToArray(),
         "field" => FieldWeaponCatalog.All.SelectMany(f => f.Weapon.CompatibleAmmunition.Select(a => new LabSourceOption($"field:{f.Name}:{a.Name}", $"{f.Name} · {a.Name}", a, f.Weapon, f.Faction, f.Source))).ToArray(),
-        _ => AmmunitionCatalog.All.Select(a => new LabSourceOption($"ammo:{a.Name}", a.Name, a, null, null, AmmoWiki(a))).ToArray()
+        "aircraft" => LabAircraft.AttackOptions.Select(attack => new LabSourceOption(
+            $"aircraft:{attack.Name}", attack.Name, attack.Ammunition, null,
+            LabAircraft.Faction, LabAircraft.Source, attack)).ToArray(),
+        _ => AmmunitionCatalog.All.Where(a => !AircraftCatalog.IsAircraftPayload(a))
+            .Select(a => new LabSourceOption($"ammo:{a.Name}", a.Name, a, null, null, AmmoWiki(a))).ToArray()
     };
     private IReadOnlyList<LabSourceOption> CurrentLabSources => LabSources(_labSourceType);
     private LabSourceOption LabSource => CurrentLabSources.FirstOrDefault(s => s.Id == _labSourceId) ?? CurrentLabSources.First();
-    private Task LabSourceTypeChanged() { _labSourceId = CurrentLabSources.First().Id; return Task.CompletedTask; }
+    private Task LabSourceTypeChanged() { _labSourceId = CurrentLabSources.First().Id; LabSourceChanged(); return Task.CompletedTask; }
+    private void LabSourceChanged()
+    {
+        if (LabSource.AirAttack is { } attack)
+        {
+            _airPayloadSpent = attack.PayloadCapacity;
+            _airBlastOffset = Math.Min(_airBlastOffset, Math.Max(7, Math.Ceiling(attack.MaximumBlastRadiusMetres) + 1));
+        }
+    }
     private Task LabAttackerChanged() { _labSourceId = CurrentLabSources.First().Id; return Task.CompletedTask; }
     private AttackDirection LabDirection => AttackDirectionGeometry.Calculate(_labBearing);
-    private VehicleCombatState LabState => new(LabTarget.MaximumHealth * _labHealth / 100, LabTarget.Durability.MaximumArmour * _labArmour / 100);
-    private PenetrationBreakdown LabPenetration => LabSource.Ammunition.RequiresTankArmourPenetration ? PenetrationCalculator.Calculate(LabTarget.Durability, LabState, LabSource.Ammunition, new ShotContext(_labDistance, LabDirection.AngleBonusPercent)) : new PenetrationBreakdown(100 - _labArmour, 100, 100, 0, 0, 100);
+    private VehicleCombatState LabState => new(LabTarget.MaximumHealth * _labHealth / 100, (LabTarget.TankArmour?.MaximumArmour ?? 0) * _labArmour / 100);
+    private ShotContext LabShot => new(_labDistance, LabDirection.AngleBonusPercent);
+    private PenetrationBreakdown LabPenetration => LabSource.Ammunition.RequiresTankArmourPenetration && LabTarget.TankArmour is { } armour
+        ? PenetrationCalculator.Calculate(armour, LabState, LabSource.Ammunition, LabShot)
+        : LabUnknownPenetration && LabTarget.IntactArmourPenetrationChancePercent is { } intactChance
+            ? PenetrationCalculator.CalculateForIntactArmour(intactChance, LabSource.Ammunition, LabShot)
+        : new PenetrationBreakdown(0, 100, 100, 0, 0, 100);
     private double LabDamage => DamageCalculator.AfterResistance(LabSource.Ammunition.AverageRawDamage * (LabSource.Weapon?.DamageMultiplier ?? 1), LabSource.Ammunition, LabTarget.Resistances);
-    private WeaponEffectivenessResult? LabEffectiveness => LabSource.Weapon is null ? null : WeaponEffectivenessCalculator.Calculate(LabTarget, LabState, LabSource.Weapon, LabSource.Ammunition, new ShotContext(_labDistance, LabDirection.AngleBonusPercent));
-    private double LabEffectivePenetrationChance => LabSource.Weapon is not null && !LabEffectiveness!.IsInRange ? 0 : LabPenetration.FinalChancePercent;
-    private ResolvedHitResult LabHitAfterPenetration => ArmourWearCalculator.ApplyResolvedHit(LabTarget, LabState, LabSource.Ammunition, LabSource.Ammunition.AverageRawDamage * (LabSource.Weapon?.DamageMultiplier ?? 1), penetrated: true);
-    private double LabNextPenetrationChance => LabSource.Ammunition.RequiresTankArmourPenetration ? PenetrationCalculator.Calculate(LabTarget.Durability, LabHitAfterPenetration.StateAfter, LabSource.Ammunition, new ShotContext(_labDistance, LabDirection.AngleBonusPercent)).FinalChancePercent : 100;
+    private bool LabUnknownPenetration => LabTarget.HasUnquantifiedTankArmour && LabSource.Ammunition.RequiresTankArmourPenetration;
+    private string LabUnknownArmourNote => LabTarget.IntactArmourPenetrationChancePercent is not null
+        ? L("Шанс только для целой брони. Очки Tank Armour, износ и расчёт выстрелов с пробитием недоступны.", "Penetration for intact armour only. Tank Armour points, wear, and expected shots for deflectable ammo are unknown.", "仅显示完整装甲的穿透概率。装甲点数、磨损和可反弹弹药的预期射击数未知。")
+        : L("Очки Tank Armour неизвестны. Пробитие и износ не рассчитываются.", "Tank Armour points are unknown. Penetration and wear are not calculated.", "坦克装甲点数未知，不计算穿透与磨损。");
+    private WeaponEffectivenessResult? LabEffectiveness => LabSource.Weapon is null || LabUnknownPenetration
+        ? null : WeaponEffectivenessCalculator.Calculate(LabTarget, LabState, LabSource.Weapon, LabSource.Ammunition, LabShot);
+    private bool LabInWeaponRange => LabSource.Weapon is not { } weapon ||
+        _labDistance >= weapon.MinimumRangeMetres && _labDistance <= weapon.MaximumRangeMetres;
+    private double LabEffectivePenetrationChance => (LabUnknownPenetration && LabTarget.IntactArmourPenetrationChancePercent is null) ||
+        !LabInWeaponRange
+        ? 0 : LabPenetration.FinalChancePercent;
+    private AirStrikeResult? LabAirStrike => LabSource.AirAttack is { } attack
+        ? AirStrikeCalculator.Calculate(attack, LabTarget, LabState, _airPayloadSpent, _labDistance, _airBlastOffset)
+        : null;
+    private ResolvedHitResult LabHitAfterPenetration => LabAirStrike?.FirstImpact ??
+        ArmourWearCalculator.ApplyResolvedHit(LabTarget, LabState, LabSource.Ammunition, LabSource.Ammunition.AverageRawDamage * (LabSource.Weapon?.DamageMultiplier ?? 1), penetrated: true);
+    private double LabNextPenetrationChance => LabSource.Ammunition.RequiresTankArmourPenetration && LabTarget.TankArmour is { } armour
+        ? PenetrationCalculator.Calculate(armour, LabHitAfterPenetration.StateAfter, LabSource.Ammunition, LabShot).FinalChancePercent
+        : 100;
     private int? LabPenetratingHitsToDisable => HitsToDisable(LabState.Health, LabTarget.DisabledBelowHealth, LabDamage);
     private int? LabPenetratingHitsToDestroy => HitsToDestroy(LabState.Health, LabDamage);
-    private int? LabExpectedShotsToDisable => ExpectedShots(LabPenetratingHitsToDisable, LabEffectivePenetrationChance / 100);
-    private int? LabExpectedShotsToDestroy => ExpectedShots(LabPenetratingHitsToDestroy, LabEffectivePenetrationChance / 100);
-    private string LabSourceSummary => $"{DamageName(LabSource.Ammunition.DamageType)} · {LabSource.Ammunition.MinimumRawDamage:0}–{LabSource.Ammunition.MaximumRawDamage:0} damage" + (LabSource.Weapon is null ? string.Empty : $" · {LabSource.Weapon.MinimumRangeMetres:0.#}–{LabSource.Weapon.MaximumRangeMetres:0.#} m");
-    private string LabArmourInteraction => LabSource.Ammunition.RequiresTankArmourPenetration
-        ? L("Проверка Tank Armour", "Tank Armour check", "坦克装甲检定")
-        : L("Боеприпас обходит Tank Armour", "Ammunition bypasses Tank Armour", "弹药绕过坦克装甲");
+    private string LabSourceSummary => LabSource.AirAttack is { } airAttack
+        ? $"{DamageName(airAttack.Ammunition.DamageType)} · {airAttack.Ammunition.AverageRawDamage * airAttack.DamageMultiplier:0.#} HP" +
+            (airAttack.IsDirectFire ? string.Empty : " · " +
+            L($"радиусы {airAttack.FullDamageRadiusMetres:0.#}–{airAttack.MaximumBlastRadiusMetres:0.#} м",
+                $"blast radii {airAttack.FullDamageRadiusMetres:0.#}–{airAttack.MaximumBlastRadiusMetres:0.#} m",
+                $"爆炸半径 {airAttack.FullDamageRadiusMetres:0.#}–{airAttack.MaximumBlastRadiusMetres:0.#} 米")) +
+            (airAttack.MaximumRangeMetres is { } maximum
+                ? L($" · дальность {airAttack.EffectiveRangeMetres:0.#} м / макс. {maximum:0.#} м",
+                    $" · range {airAttack.EffectiveRangeMetres:0.#} m / max {maximum:0.#} m",
+                    $" · 射程 {airAttack.EffectiveRangeMetres:0.#} 米 / 最大 {maximum:0.#} 米")
+                : L(" · высота сброса не моделируется", " · drop altitude is not modelled", " · 未模拟投弹高度"))
+        : $"{DamageName(LabSource.Ammunition.DamageType)} · {LabSource.Ammunition.MinimumRawDamage:0}–{LabSource.Ammunition.MaximumRawDamage:0} damage" +
+            (LabSource.Weapon is { } weapon ? $" · {LabWeaponRange(weapon)}" : string.Empty);
+
+    private string LabWeaponRange(WeaponProfile weapon)
+    {
+        var range = $"{weapon.MinimumRangeMetres:0.#}–{weapon.MaximumRangeMetres:0.#} m";
+        if (weapon.EffectiveRangeMetres < weapon.MaximumRangeMetres)
+        {
+            var effective = $"{weapon.EffectiveRangeMetres:0.#} m";
+            range += L($" (эфф. {effective})", $" ({effective} effective)", $"（有效 {effective}）");
+        }
+
+        return range;
+    }
+    private string LabArmourInteraction => LabUnknownPenetration ? LabUnknownArmourNote
+        : LabTarget.HasUnquantifiedTankArmour
+            ? L("Боеприпас обходит Tank Armour", "Ammunition bypasses Tank Armour", "弹药绕过坦克装甲")
+        : !LabTarget.HasTankArmour
+        ? L("У цели нет Tank Armour", "Target has no Tank Armour", "目标没有坦克装甲")
+        : LabSource.Ammunition.RequiresTankArmourPenetration
+            ? L("Проверка Tank Armour", "Tank Armour check", "坦克装甲检定")
+            : L("Боеприпас обходит Tank Armour", "Ammunition bypasses Tank Armour", "弹药绕过坦克装甲");
 
     private double LabCriticalChance(VehicleSubsystem subsystem, VehicleSubsystemTargets target)
     {
         var ammunition = LabSource.Ammunition;
         if (!ammunition.CanDisableSubsystems ||
             (ammunition.DisableableSubsystems & target) == 0 ||
-            !LabTarget.SubsystemDisableChances.TryGetValue(subsystem, out var baseChance))
+            LabTarget is not IArmouredCombatVehicleProfile armouredTarget ||
+            !armouredTarget.SubsystemDisableChances.TryGetValue(subsystem, out var baseChance))
             return 0;
 
-        return Math.Clamp(baseChance * ammunition.SubsystemDisableChanceMultiplier * 100, 0, 100);
+        return Math.Clamp(baseChance * ammunition.GetSubsystemDisableChanceMultiplier(subsystem) * 100, 0, 100);
     }
+
+    private string LabCriticalDisplay(VehicleSubsystem subsystem, VehicleSubsystemTargets target) =>
+        LabSource.AirAttack is { HasVerifiedSubsystemChances: false } ? "—"
+            : Percent(LabAirStrike is { BlastDamageMultiplier: 0 } ? 0 : LabCriticalChance(subsystem, target));
 
     private static int? HitsToDisable(double health, double disabledBelowHealth, double damage)
     {
@@ -828,7 +1228,12 @@
 
     private static int? HitsToDestroy(double health, double damage) => damage <= 0 ? null : Math.Max(0, (int)Math.Ceiling(health / damage));
 
-    private static int? ExpectedShots(int? hits, double probability) => hits is null || probability <= 0 ? null : (int)Math.Ceiling(hits.Value / probability);
+    private static string FormatExpectedShots(double? shots) => shots switch
+    {
+        null => "—",
+        double.PositiveInfinity => "∞",
+        double count => count.ToString("0.##", CultureInfo.CurrentCulture)
+    };
 
     private async Task SaveSettingsAsync()
     {
@@ -843,14 +1248,15 @@
         DamageType.AntiTankExplosive => "https://foxhole.wiki.gg/wiki/Damage_Types#Anti-Tank_Explosive",
         DamageType.AntiTankKinetic => "https://foxhole.wiki.gg/wiki/Damage_Types#Anti-Tank_Kinetic",
         DamageType.ArmourPiercing => "https://foxhole.wiki.gg/wiki/Damage_Types#Armour_Piercing",
+        DamageType.BombHighExplosive => "https://foxhole.wiki.gg/wiki/Bomb_High_Explosive",
         DamageType.HeavyKinetic => "https://foxhole.wiki.gg/wiki/Damage_Types#Heavy_Kinetic",
         DamageType.LightKinetic => "https://foxhole.wiki.gg/wiki/Damage_Types#Light_Kinetic",
         _ => $"https://foxhole.wiki.gg/wiki/Damage_Types#{Uri.EscapeDataString(type.ToString())}"
     });
     private string ScenarioName(ArmourScenario s) => L($"Warden {s.WardenArmourPercent}%, Colonial {s.ColonialArmourPercent}% брони", $"Warden {s.WardenArmourPercent}%, Colonial {s.ColonialArmourPercent}% armour", $"Warden {s.WardenArmourPercent}%，Colonial {s.ColonialArmourPercent}% 装甲");
     private string AttackZoneName(AttackZone zone) => zone switch { AttackZone.Front => L("Фронт", "Front", "正面"), AttackZone.Rear => L("Тыл", "Rear", "后方"), AttackZone.LeftSide => L("Левый борт", "Left side", "左侧"), _ => L("Правый борт", "Right side", "右侧") };
-    private string DamageName(DamageType type) => type switch { DamageType.AntiTankExplosive => L("Противотанковый взрывной", "Anti-tank explosive", "反坦克爆炸"), DamageType.AntiTankKinetic => L("Противотанковый кинетический", "Anti-tank kinetic", "反坦克动能"), DamageType.ArmourPiercing => L("Бронебойный", "Armour piercing", "穿甲"), DamageType.Explosive => L("Взрывной", "Explosive", "爆炸"), DamageType.HeavyKinetic => L("Тяжёлый кинетический", "Heavy kinetic", "重型动能"), DamageType.LightKinetic => L("Лёгкий кинетический", "Light kinetic", "轻型动能"), DamageType.HighExplosive => L("Фугасный", "High explosive", "高爆"), DamageType.Shrapnel => L("Шрапнель", "Shrapnel", "弹片"), _ => type.ToString() };
-    private static string DamageIcon(DamageType type) => "assets/damage-types/" + (type switch { DamageType.AntiTankExplosive => "SubtypeATIcon.png", DamageType.AntiTankKinetic => "SubtypeAntiTank.png", DamageType.ArmourPiercing => "SubtypeAPIcon.png", DamageType.Demolition => "SubtypeLRAIcon.png", DamageType.Explosive => "SubtypeSEIcon.png", DamageType.Fire => "IconStatusFireState.png", DamageType.HeavyKinetic => "SubtypeHBIcon.png", DamageType.HighExplosive => "SubtypeHEIcon.png", DamageType.Incendiary => "SubtypeFireIcon.png", DamageType.IncendiaryHighExplosive => "SubtypeIHEIcon.png", DamageType.LightKinetic => "SubtypeSBIcon.png", DamageType.Shrapnel => "SubtypeSHIcon.png", _ => "SubtypeSEIcon.png" });
+    private string DamageName(DamageType type) => type switch { DamageType.AntiTankExplosive => L("Противотанковый взрывной", "Anti-tank explosive", "反坦克爆炸"), DamageType.AntiTankKinetic => L("Противотанковый кинетический", "Anti-tank kinetic", "反坦克动能"), DamageType.BombHighExplosive => L("Авиационный фугасный", "Bomb high explosive", "航空高爆"), DamageType.Demolition => L("Разрушительный", "Demolition", "爆破"), DamageType.Fire => L("Огонь", "Fire", "火焰"), DamageType.Incendiary => L("Зажигательный", "Incendiary", "燃烧"), DamageType.IncendiaryHighExplosive => L("Зажигательно-фугасный", "Incendiary high explosive", "燃烧高爆"), DamageType.ArmourPiercing => L("Бронебойный", "Armour piercing", "穿甲"), DamageType.Explosive => L("Взрывной", "Explosive", "爆炸"), DamageType.HeavyKinetic => L("Тяжёлый кинетический", "Heavy kinetic", "重型动能"), DamageType.LightKinetic => L("Лёгкий кинетический", "Light kinetic", "轻型动能"), DamageType.HighExplosive => L("Фугасный", "High explosive", "高爆"), DamageType.Shrapnel => L("Шрапнель", "Shrapnel", "弹片"), _ => type.ToString() };
+    private static string DamageIcon(DamageType type) => "assets/damage-types/" + (type switch { DamageType.AntiTankExplosive => "SubtypeATIcon.png", DamageType.AntiTankKinetic => "SubtypeAntiTank.png", DamageType.ArmourPiercing => "SubtypeAPIcon.png", DamageType.Demolition => "SubtypeLRAIcon.png", DamageType.Explosive => "SubtypeSEIcon.png", DamageType.Fire => "IconStatusFireState.png", DamageType.HeavyKinetic => "SubtypeHBIcon.png", DamageType.HighExplosive or DamageType.BombHighExplosive => "SubtypeHEIcon.png", DamageType.Incendiary => "SubtypeFireIcon.png", DamageType.IncendiaryHighExplosive => "SubtypeIHEIcon.png", DamageType.LightKinetic => "SubtypeSBIcon.png", DamageType.Shrapnel => "SubtypeSHIcon.png", _ => "SubtypeSEIcon.png" });
     private static string VehicleClass(IArmouredCombatVehicleProfile vehicle) => vehicle switch { TankProfile t => t.Class.ToString(), ArmouredFightingVehicleProfile a => a.Class.ToString(), _ => "—" };
     private static string WeaponRange(IArmouredCombatVehicleProfile vehicle) => vehicle.InstalledWeapons.Count == 0 ? "—" : $"{vehicle.InstalledWeapons.Min(w => w.MinimumRangeMetres):0.#}–{vehicle.InstalledWeapons.Max(w => w.MaximumRangeMetres):0.#} m";
     private static string FormatNumber(double? value) => value is null || double.IsPositiveInfinity(value.Value) ? "—" : value.Value.ToString("0.0");

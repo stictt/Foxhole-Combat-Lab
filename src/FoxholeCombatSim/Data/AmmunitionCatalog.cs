@@ -125,7 +125,8 @@ public static class AmmunitionCatalog
         ReceivesAngleBonus: false,
         RequiresTankArmourPenetration: false,
         DegradesTankArmour: false,
-        CanDisableSubsystems: true);
+        CanDisableSubsystems: true,
+        ImpactDelaySeconds: 4);
 
     // The current effective damage is 647. The datamined value is 675, but a
     // longstanding projectile damage bug reduces the damage observed in game.
@@ -346,6 +347,79 @@ public static class AmmunitionCatalog
         DegradesTankArmour: false,
         CanDisableSubsystems: false);
 
+    public static AmmoProfile BoltOfZeus { get; } = new(
+        Name: "Bolt of Zeus",
+        DamageType: DamageType.ArmourPiercing,
+        MinimumRawDamage: 1000,
+        MaximumRawDamage: 1000,
+        PenetrationMultiplier: 2,
+        RangeBonusStartMetres: 15,
+        CanDisableSubsystems: true,
+        SubsystemDisableChanceMultiplier: 2,
+        TurretDisableChanceMultiplier: 1.5);
+
+    // A single impact at full damage. The launcher fires three projectiles.
+    public static AmmoProfile WhiteArrow { get; } = new(
+        Name: "White Arrow",
+        DamageType: DamageType.AntiTankExplosive,
+        MinimumRawDamage: 100,
+        MaximumRawDamage: 100,
+        PenetrationMultiplier: 1,
+        ReceivesRangeBonus: false,
+        ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false,
+        DegradesTankArmour: true,
+        CanDisableSubsystems: true);
+
+    public static AmmoProfile ShrikeBomb { get; } = new(
+        Name: "912 Shrike Rounds",
+        DamageType: DamageType.ArmourPiercing,
+        MinimumRawDamage: 937,
+        MaximumRawDamage: 937,
+        PenetrationMultiplier: 1,
+        ReceivesRangeBonus: false,
+        ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false,
+        DegradesTankArmour: true,
+        CanDisableSubsystems: true,
+        SubsystemDisableChanceMultiplier: 7);
+
+    public static AmmoProfile CloudToothRocket { get; } = new(
+        Name: "Cloud Tooth Rocket",
+        DamageType: DamageType.ArmourPiercing,
+        MinimumRawDamage: 220,
+        MaximumRawDamage: 220,
+        PenetrationMultiplier: 1,
+        ReceivesRangeBonus: false,
+        ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false,
+        DegradesTankArmour: true,
+        CanDisableSubsystems: true);
+
+    public static AmmoProfile TwentyMillimetre { get; } = new(
+        Name: "20mm",
+        DamageType: DamageType.Shrapnel,
+        MinimumRawDamage: 65,
+        MaximumRawDamage: 97,
+        PenetrationMultiplier: 1,
+        ReceivesRangeBonus: false,
+        ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false,
+        DegradesTankArmour: false,
+        CanDisableSubsystems: false);
+
+    public static AmmoProfile RaidbreakerBomb { get; } = new(
+        "Mark II Raidbreaker", DamageType.BombHighExplosive, 1200, 1200, 1,
+        ReceivesRangeBonus: false, ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false, DegradesTankArmour: false,
+        CanDisableSubsystems: true);
+
+    public static AmmoProfile TentaTorpedo { get; } = new(
+        "Tenta Torpedo", DamageType.HighExplosive, 1483, 1483, 1,
+        ReceivesRangeBonus: false, ReceivesAngleBonus: false,
+        RequiresTankArmourPenetration: false, DegradesTankArmour: false,
+        CanDisableSubsystems: true);
+
     public static IReadOnlyList<AmmoProfile> All { get; } =
     [
         ThirtyMillimetre,
@@ -359,6 +433,13 @@ public static class AmmunitionCatalog
         Rpg,
         TremolaGrenade,
         ArcRpg,
+        BoltOfZeus,
+        WhiteArrow,
+        ShrikeBomb,
+        CloudToothRocket,
+        TwentyMillimetre,
+        RaidbreakerBomb,
+        TentaTorpedo,
         OneHundredTwentyMillimetre,
         OneHundredFiftyMillimetre,
         TwoHundredFiftyMillimetrePurity,

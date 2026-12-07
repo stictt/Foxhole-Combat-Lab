@@ -15,13 +15,19 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     private const string DirectAmmunitionMode = "ammunition";
     private const string AttackerTankMode = "tank";
     private const string FieldWeaponMode = "fieldWeapon";
+    private const string AircraftMode = "aircraft";
 
     private LocalizedChoiceOption _selectedSourceMode = null!;
-    private IArmouredCombatVehicleProfile _selectedTargetTank = null!;
+    private ICombatTargetProfile _selectedTargetTank = null!;
     private AmmoProfile _selectedAmmunition = null!;
     private IArmouredCombatVehicleProfile _selectedAttackerTank = null!;
     private LabWeaponOption? _selectedAttackerWeapon;
     private FieldWeaponProfile _selectedFieldWeapon = null!;
+    private AircraftProfile _selectedAircraft = AircraftCatalog.All[0];
+    private AircraftGroundAttack _selectedAircraftAttack = AircraftCatalog.All[0].GroundAttack;
+    private IReadOnlyList<ICombatTargetProfile> _targetChoices = LaboratoryTargetCatalog.Get(LaboratoryTargetCategory.Tanks);
+    private int _airPayloadSpent = 2;
+    private double _airBlastOffset;
     private double _distanceMetres = 30;
     private double _attackBearingDegrees = 90;
     private double _targetArmourPercent = 100;
@@ -41,17 +47,17 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
                 "WikiLabSourceTank"),
             new LocalizedChoiceOption(
                 FieldWeaponMode,
-                "WikiLabSourceFieldWeapon")
+                "WikiLabSourceFieldWeapon"),
+            new LocalizedChoiceOption(AircraftMode, "WikiLabSourceAircraft")
         ];
         _selectedSourceMode = SourceModes[0];
 
-        TargetTanks = TankCatalog.All
-            .Cast<IArmouredCombatVehicleProfile>()
-            .Concat(ArmouredFightingVehicleCatalog.All)
-            .OrderBy(item => item.Faction)
-            .ThenBy(item => item.Name, StringComparer.Ordinal)
+        TargetCategories = Enum.GetValues<LaboratoryTargetCategory>()
+            .Select(category => new LocalizedChoiceOption(category.ToString(), $"WikiLabCategory{category}"))
             .ToArray();
+        TargetTanks = Enum.GetValues<LaboratoryTargetCategory>().SelectMany(LaboratoryTargetCatalog.Get).ToArray();
         Ammunition = AmmunitionCatalog.All
+            .Where(item => !AircraftCatalog.IsAircraftPayload(item))
             .OrderByDescending(item => item.IsArmouredCombatAmmunition)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ToArray();
@@ -76,21 +82,33 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
                     tank.CommonName == "Spatha");
         _selectedFieldWeapon = FieldWeapons.Single(
             item => item.Name == "Balfour Rampart 68mm");
-        _targetArmourHitPoints =
-            _selectedTargetTank.Durability.MaximumArmour;
+        _targetArmourHitPoints = TargetArmourMaximum;
         ReplaceAttackerWeapons();
         Recalculate();
     }
 
     public IReadOnlyList<LocalizedChoiceOption> SourceModes { get; }
 
-    public IReadOnlyList<IArmouredCombatVehicleProfile> TargetTanks { get; }
+    public IReadOnlyList<ICombatTargetProfile> TargetTanks { get; }
+    public IReadOnlyList<LocalizedChoiceOption> TargetCategories { get; }
+    public IReadOnlyList<ICombatTargetProfile> TargetChoices => _targetChoices;
+    public LocalizedChoiceOption SelectedTargetCategory
+    {
+        get => TargetCategories.Single(option =>
+            option.Code == LaboratoryTargetCatalog.CategoryOf(SelectedTargetTank).ToString());
+        set
+        {
+            if (value is null || value == SelectedTargetCategory) return;
+            SelectedTargetTank = LaboratoryTargetCatalog.Get(Enum.Parse<LaboratoryTargetCategory>(value.Code))[0];
+        }
+    }
 
     public IReadOnlyList<AmmoProfile> Ammunition { get; }
 
     public IReadOnlyList<IArmouredCombatVehicleProfile> AttackerTanks { get; }
 
     public IReadOnlyList<FieldWeaponProfile> FieldWeapons { get; }
+    public IReadOnlyList<AircraftProfile> Aircraft => AircraftCatalog.All;
 
     public ObservableCollection<LabWeaponOption> AttackerWeaponOptions { get; } = [];
 
@@ -111,6 +129,12 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsDirectAmmunitionMode));
             OnPropertyChanged(nameof(IsAttackerTankMode));
             OnPropertyChanged(nameof(IsFieldWeaponMode));
+            OnPropertyChanged(nameof(IsAircraftMode));
+            OnPropertyChanged(nameof(IsGroundShotMode));
+            OnPropertyChanged(nameof(IsAirBlastMode));
+            OnPropertyChanged(nameof(IsAirDirectMode));
+            OnPropertyChanged(nameof(ShowLaunchDistance));
+            OnPropertyChanged(nameof(ShowGroundArmourEvolution));
             Recalculate();
         }
     }
@@ -124,26 +148,122 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     public bool IsFieldWeaponMode =>
         SelectedSourceMode.Code == FieldWeaponMode;
 
-    public IArmouredCombatVehicleProfile SelectedTargetTank
+    public bool IsAircraftMode => SelectedSourceMode.Code == AircraftMode;
+
+    public bool IsGroundShotMode => !IsAircraftMode;
+
+    public bool ShowLaunchDistance => !IsAircraftMode || SelectedAircraftAttack.MaximumRangeMetres.HasValue;
+    public bool IsAirBlastMode => IsAircraftMode && !SelectedAircraftAttack.IsDirectFire;
+    public bool IsAirDirectMode => IsAircraftMode && SelectedAircraftAttack.IsDirectFire;
+
+    public AircraftProfile SelectedAircraft
+    {
+        get => _selectedAircraft;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedAircraft, value)) return;
+            _selectedAircraft = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AircraftAttackOptions));
+            SelectedAircraftAttack = value.GroundAttack;
+        }
+    }
+
+    public IReadOnlyList<AircraftGroundAttack> AircraftAttackOptions => SelectedAircraft.AttackOptions.ToArray();
+    public AircraftGroundAttack SelectedAircraftAttack
+    {
+        get => _selectedAircraftAttack;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedAircraftAttack, value)) return;
+            _selectedAircraftAttack = value;
+            _airPayloadSpent = value.PayloadCapacity;
+            _airBlastOffset = Math.Min(_airBlastOffset, AirBlastSliderMaximum);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AirPayloadChoices));
+            OnPropertyChanged(nameof(AirPayloadSpent));
+            OnPropertyChanged(nameof(ShowLaunchDistance));
+            OnPropertyChanged(nameof(IsAirBlastMode));
+            OnPropertyChanged(nameof(IsAirDirectMode));
+            OnPropertyChanged(nameof(AirBlastSliderMaximum));
+            OnPropertyChanged(nameof(AirBlastOffset));
+            Recalculate();
+        }
+    }
+
+    public IReadOnlyList<int> AirPayloadChoices =>
+        Enumerable.Range(1, SelectedAircraftAttack.PayloadCapacity).ToArray();
+
+    public int AirPayloadSpent
+    {
+        get => _airPayloadSpent;
+        set
+        {
+            if (value < 1 || value > SelectedAircraftAttack.PayloadCapacity || value == _airPayloadSpent) return;
+            _airPayloadSpent = value;
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public double AirBlastOffset
+    {
+        get => _airBlastOffset;
+        set
+        {
+            if (value == _airBlastOffset) return;
+            _airBlastOffset = Math.Clamp(value, 0, AirBlastSliderMaximum);
+            OnPropertyChanged();
+            Recalculate();
+        }
+    }
+
+    public string AirBlastOffsetDisplay => Number(AirBlastOffset) + " m";
+    public double AirBlastSliderMaximum => Math.Max(7, Math.Ceiling(SelectedAircraftAttack.MaximumBlastRadiusMetres) + 1);
+
+    public double AirInnerBlastDiameter => SelectedAircraftAttack.IsDirectFire ? 0 :
+        180 * SelectedAircraftAttack.FullDamageRadiusMetres / SelectedAircraftAttack.MaximumBlastRadiusMetres;
+    public double AirInnerBlastLeft => 124 - AirInnerBlastDiameter / 2;
+    public double AirInnerBlastTop => 117 - AirInnerBlastDiameter / 2;
+    public double AirTargetLeft => SelectedAircraftAttack.IsDirectFire ? 118 :
+        118 + 90 * Math.Min(1.46, AirBlastOffset / SelectedAircraftAttack.MaximumBlastRadiusMetres);
+    public string AirBlastDamageDisplay { get; private set; } = string.Empty;
+
+    public string AirStrikeSummary { get; private set; } = string.Empty;
+    public string AirAttackAssumptions => LocalizationService.Get(
+        IsAirDirectMode ? "WikiLabAircraftDirectAssumptions" : "WikiLabAircraftAssumptions");
+
+    public ICombatTargetProfile SelectedTargetTank
     {
         get => _selectedTargetTank;
         set
         {
-            if (ReferenceEquals(_selectedTargetTank, value))
+            if (value is null || ReferenceEquals(_selectedTargetTank, value))
             {
                 return;
             }
 
+            var oldCategory = LaboratoryTargetCatalog.CategoryOf(_selectedTargetTank);
+            var newCategory = LaboratoryTargetCatalog.CategoryOf(value);
             _selectedTargetTank = value;
+            if (oldCategory != newCategory)
+            {
+                _targetChoices = LaboratoryTargetCatalog.Get(newCategory);
+                OnPropertyChanged(nameof(TargetChoices));
+                OnPropertyChanged(nameof(SelectedTargetCategory));
+            }
             _synchronizingArmour = true;
             _targetArmourHitPoints =
-                value.Durability.MaximumArmour *
+                TargetArmourMaximum *
                 _targetArmourPercent /
                 100;
             _synchronizingArmour = false;
             OnPropertyChanged();
             OnPropertyChanged(nameof(TargetArmourMaximum));
             OnPropertyChanged(nameof(TargetArmourHitPoints));
+            OnPropertyChanged(nameof(HasTargetArmour));
+            OnPropertyChanged(nameof(ShowGroundArmourEvolution));
+            OnPropertyChanged(nameof(HasTargetSubsystems));
             Recalculate();
         }
     }
@@ -323,7 +443,13 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     }
 
     public double TargetArmourMaximum =>
-        SelectedTargetTank.Durability.MaximumArmour;
+        SelectedTargetTank.TankArmour?.MaximumArmour ?? 0;
+
+    public bool HasTargetArmour => SelectedTargetTank.HasTankArmour;
+
+    public bool ShowGroundArmourEvolution => IsGroundShotMode && HasTargetArmour;
+
+    public bool HasTargetSubsystems => SelectedTargetTank is IArmouredCombatVehicleProfile;
 
     public string TargetSummary { get; private set; } = string.Empty;
 
@@ -441,36 +567,40 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         var weaponMultiplier = CurrentWeapon?.DamageMultiplier ?? 1;
         var target = SelectedTargetTank;
         var targetHealth =
-            target.Durability.MaximumHealth *
+            target.MaximumHealth *
             TargetHealthPercent /
             100;
         var state = new VehicleCombatState(
             targetHealth,
             TargetArmourHitPoints);
+        var airAttack = IsAircraftMode ? SelectedAircraftAttack : null;
+        var airStrike = airAttack is null ? null : AirStrikeCalculator.Calculate(
+            airAttack, target, state, AirPayloadSpent, DistanceMetres, AirBlastOffset);
         var geometry = AttackDirectionGeometry.Calculate(
             AttackBearingDegrees);
         IsShotInWeaponRange =
-            CurrentWeapon is null ||
+            airStrike?.IsInRange ?? (CurrentWeapon is null ||
             (DistanceMetres >= CurrentWeapon.MinimumRangeMetres &&
-             DistanceMetres <= CurrentWeapon.MaximumRangeMetres);
-        var breakdown = PenetrationCalculator.Calculate(
-            target.Durability,
-            state,
-            ammunition,
-            new ShotContext(
-                DistanceMetres,
-                geometry.AngleBonusPercent));
+             DistanceMetres <= CurrentWeapon.MaximumRangeMetres));
+        var armour = target.TankArmour;
+        var shot = new ShotContext(DistanceMetres, geometry.AngleBonusPercent);
+        var checksArmour = armour is not null && ammunition.RequiresTankArmourPenetration;
+        var unknownPenetration = target.HasUnquantifiedTankArmour && ammunition.RequiresTankArmourPenetration;
+        var intactChance = unknownPenetration ? target.IntactArmourPenetrationChancePercent : null;
+        var breakdown = checksArmour
+            ? PenetrationCalculator.Calculate(armour!, state, ammunition, shot)
+            : intactChance is { } known
+                ? PenetrationCalculator.CalculateForIntactArmour(known, ammunition, shot)
+                : new PenetrationBreakdown(0, 100, 100, 0, 0, 100);
 
-        FinalPenetrationChancePercent = !IsShotInWeaponRange
+        FinalPenetrationChancePercent = (unknownPenetration && intactChance is null) || !IsShotInWeaponRange || airStrike?.BlastDamageMultiplier == 0
             ? 0
-            : ammunition.RequiresTankArmourPenetration
-                ? breakdown.FinalChancePercent
-                : 100;
-        var damageMinimum = DamageCalculator.AfterResistance(
+            : breakdown.FinalChancePercent;
+        var damageMinimum = airStrike?.DamageAfterResistancePerImpact ?? DamageCalculator.AfterResistance(
             ammunition.MinimumRawDamage * weaponMultiplier,
             ammunition,
             target.Resistances);
-        var damageMaximum = DamageCalculator.AfterResistance(
+        var damageMaximum = airStrike?.DamageAfterResistancePerImpact ?? DamageCalculator.AfterResistance(
             ammunition.MaximumRawDamage * weaponMultiplier,
             ammunition,
             target.Resistances);
@@ -480,21 +610,15 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         var averageDamage =
             (damageMinimum + damageMaximum) /
             2;
-        var hit = ArmourWearCalculator.ApplyResolvedHit(
+        var hit = airStrike?.FirstImpact ?? ArmourWearCalculator.ApplyResolvedHit(
             target,
             state,
             ammunition,
             averageRawDamage,
             penetrated: true);
-        var nextBreakdown = PenetrationCalculator.Calculate(
-            target.Durability,
-            hit.StateAfter,
-            ammunition,
-            new ShotContext(
-                DistanceMetres,
-                geometry.AngleBonusPercent));
-        var nextChance = ammunition.RequiresTankArmourPenetration
-            ? nextBreakdown.FinalChancePercent
+        var nextChance = checksArmour
+            ? PenetrationCalculator.Calculate(armour!, hit.StateAfter, ammunition, shot)
+                .FinalChancePercent
             : 100;
         var resistanceMultiplier = target.Resistances
             .GetDamageTakenMultiplier(ammunition.DamageType);
@@ -506,18 +630,34 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         var destroyPenetrations = HitsToDestroy(
             targetHealth,
             averageDamage);
-        var penetrationProbability =
-            FinalPenetrationChancePercent /
-            100;
+        var effectiveness = CurrentWeapon is { } selected && !unknownPenetration
+            ? WeaponEffectivenessCalculator.Calculate(target, state, selected, ammunition, shot)
+            : null;
+        var expectedShots = effectiveness is not null
+            ? new ShotEstimate(effectiveness.ExpectedShotsToDisable, effectiveness.ExpectedShotsToDestroy)
+            : IsGroundShotMode && IsShotInWeaponRange && !unknownPenetration
+                ? WeaponEffectivenessCalculator.EstimateShots(target, state, ammunition, shot, weaponMultiplier)
+                : null;
 
-        TargetSummary = LocalizationService.Format(
-            "WikiLabTargetSummary",
-            Number(target.Durability.MaximumHealth),
-            Number(target.Durability.MaximumArmour),
-            Number(target.Durability.BasePenetrationChancePercent),
-            Number(target.Durability.MaximumPenetrationChancePercent),
-            Number(target.DisableThresholdPercent * 100),
-            LocalizeResistanceType(target.ResistanceType));
+        TargetSummary = armour is not null
+            ? LocalizationService.Format(
+                "WikiLabTargetSummary",
+                Number(target.MaximumHealth),
+                Number(armour.MaximumArmour),
+                Number(armour.BasePenetrationChancePercent),
+                Number(armour.MaximumPenetrationChancePercent),
+                Number(target.DisableThresholdPercent * 100),
+                LocalizeResistanceType(target.ResistanceType))
+            : LocalizationService.Format(
+                "WikiLabUnarmouredTargetSummary",
+                Number(target.MaximumHealth),
+                Number(target.DisableThresholdPercent * 100),
+                LocalizeResistanceType(target.ResistanceType));
+        if (target.HasUnquantifiedTankArmour)
+            TargetSummary += "\n" + LocalizationService.Get(target.IntactArmourPenetrationChancePercent is null
+                ? "WikiLabShipArmourUnknown" : "WikiLabIntactArmourOnly");
+        if (target is SmallShipProfile { Class: SmallShipClass.LightSubmarine })
+            TargetSummary += "\n" + LocalizationService.Get("WikiLabSurfaceOnly");
         SelectedAttackSummary = CurrentWeapon is null
             ? LocalizationService.Format(
                 "WikiLabAmmunitionSummary",
@@ -541,6 +681,58 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
                 ammunition.Name,
                 Range(CurrentWeapon),
                 CurrentWeapon.MagazineCapacity);
+        if (ammunition == AmmunitionCatalog.BoltOfZeus)
+        {
+            SelectedAttackSummary += "\n" + LocalizationService.Get("WikiLabBoltOfZeusNote");
+        }
+        else if (ammunition == AmmunitionCatalog.WhiteArrow)
+        {
+            SelectedAttackSummary += "\n" + LocalizationService.Get("WikiLabWhiteArrowNote");
+        }
+        AirStrikeSummary = string.Empty;
+        if (airAttack is not null && airStrike is not null)
+        {
+            var range = airAttack.MaximumRangeMetres is { } maximum
+                ? LocalizationService.Format("WikiLabEffectiveAndMaximumRange",
+                    Number(airAttack.EffectiveRangeMetres ?? maximum), Number(maximum))
+                : LocalizationService.Get("WikiLabAircraftNoRange");
+            SelectedAttackSummary += "\n" + (airAttack.SingleImpactSample
+                ? LocalizationService.Get("WikiLabAirSample")
+                : airAttack.IsDirectFire
+                ? LocalizationService.Format("WikiLabAirMagazine", airAttack.PayloadCapacity, range)
+                : LocalizationService.Format("WikiLabAircraftPayload",
+                    airAttack.PayloadCapacity, Number(airAttack.FullDamageRadiusMetres),
+                    Number(airAttack.MaximumBlastRadiusMetres), range));
+            AirStrikeSummary = LocalizationService.Format("WikiLabAirStrikeSummary",
+                Number(targetHealth - airStrike.FinalState.Health), Number(airStrike.FinalState.Health),
+                target.HasUnquantifiedTankArmour ? "—" : Number(state.Armour - airStrike.FinalState.Armour),
+                airStrike.ImpactToDisable?.ToString(CultureInfo.CurrentCulture) ?? "—",
+                airStrike.ImpactToDestroy?.ToString(CultureInfo.CurrentCulture) ?? "—");
+            AirStrikeSummary += "\n" + LocalizationService.Format("WikiLabAirHitsRequired",
+                airStrike.HitsRequiredToDisable?.ToString(CultureInfo.CurrentCulture) ?? "—",
+                airStrike.HitsRequiredToDestroy?.ToString(CultureInfo.CurrentCulture) ?? "—");
+            if (airAttack.ShotIntervalSeconds is { } interval)
+                SelectedAttackSummary += "\n" + LocalizationService.Format("WikiLabAirInterval", Number(interval));
+            if (airAttack.ReloadSeconds is { } reload)
+                SelectedAttackSummary += "\n" + LocalizationService.Format("WikiLabAirReload", Number(reload));
+            if (airStrike.TimeToDisableSeconds is not null || airStrike.TimeToDestroySeconds is not null)
+                AirStrikeSummary += "\n" + LocalizationService.Format("WikiLabAirTiming",
+                    airStrike.TimeToDisableSeconds is { } toDisable ? Duration(toDisable) : "—",
+                    airStrike.TimeToDestroySeconds is { } toDestroy ? Duration(toDestroy) : "—");
+            if (airAttack.NavalTargetsOnly)
+                AirStrikeSummary += "\n" + LocalizationService.Get("WikiLabAirNavalOnly");
+            if (airStrike.CanTarget && (!airStrike.IsInRange || airStrike.BlastDamageMultiplier == 0))
+            {
+                AirStrikeSummary += "\n" + LocalizationService.Get(
+                    !airStrike.IsInRange ? "WikiLabOutOfWeaponRange" : "WikiLabOutsideBlast");
+            }
+            else if (airAttack.EffectiveRangeMetres is { } effective && DistanceMetres > effective)
+            {
+                AirStrikeSummary += "\n" + LocalizationService.Get("WikiLabAirBeyondEffectiveRange");
+            }
+        }
+        AirBlastDamageDisplay = airStrike is null ? string.Empty
+            : Number(airStrike.BlastDamageMultiplier * 100) + "%";
         BearingDisplay = LocalizationService.Format(
             "WikiLabDegrees",
             Number(AttackBearingDegrees));
@@ -562,8 +754,8 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             Number(TargetArmourMaximum));
         HealthPercentDisplay =
             $"{Number(TargetHealthPercent)}%";
-        FinalPenetrationChanceDisplay =
-            $"{Number(FinalPenetrationChancePercent)}%";
+        FinalPenetrationChanceDisplay = unknownPenetration && intactChance is null
+            ? "—" : $"{Number(FinalPenetrationChancePercent)}%";
         ArmourBasedChanceDisplay =
             $"{Number(breakdown.ArmourBasedChancePercent)}%";
         RangeBonusDisplay =
@@ -572,10 +764,18 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             $"+{Number(breakdown.AngleBonusPercent)}";
         ArmourInteractionDisplay = !IsShotInWeaponRange
             ? LocalizationService.Get("WikiLabOutOfWeaponRange")
-            : ammunition.RequiresTankArmourPenetration
-                ? LocalizationService.Get("WikiArmourCanDeflect")
-                : LocalizationService.Get("WikiArmourBypasses");
-        RawDamageDisplay = Damage(
+            : unknownPenetration ? LocalizationService.Get(intactChance is null
+                ? "WikiLabShipArmourUnknown" : "WikiLabIntactArmourOnly")
+            : airStrike?.BlastDamageMultiplier == 0
+                ? LocalizationService.Get("WikiLabOutsideBlast")
+            : target.HasUnquantifiedTankArmour
+                ? LocalizationService.Get("WikiArmourBypasses")
+            : !HasTargetArmour
+                ? LocalizationService.Get("WikiLabNoTankArmour")
+                : checksArmour
+                    ? LocalizationService.Get("WikiArmourCanDeflect")
+                    : LocalizationService.Get("WikiArmourBypasses");
+        RawDamageDisplay = airStrike is not null ? Number(airStrike.RawDamagePerImpact) : Damage(
             ammunition.MinimumRawDamage * weaponMultiplier,
             ammunition.MaximumRawDamage * weaponMultiplier);
         DamageAfterResistanceDisplay = Damage(
@@ -585,25 +785,20 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             $"{Number(resistanceMultiplier * 100)}%";
         ArmourWearDisplay =
             Number(hit.ArmourDamageApplied);
-        ArmourAfterHitDisplay = LocalizationService.Format(
-            "WikiLabArmourAfterHit",
-            Number(hit.StateAfter.Armour),
-            Number(
-                hit.StateAfter.Armour /
-                target.Durability.MaximumArmour *
-                100));
+        ArmourAfterHitDisplay = armour is null
+            ? "—"
+            : LocalizationService.Format(
+                "WikiLabArmourAfterHit",
+                Number(hit.StateAfter.Armour),
+                Number(hit.StateAfter.Armour / armour.MaximumArmour * 100));
         NextPenetrationChanceDisplay =
             $"{Number(nextChance)}%";
         DisablePenetrationsDisplay = HitCount(disablePenetrations);
         DestroyPenetrationsDisplay = HitCount(destroyPenetrations);
-        DisableExpectedShotsDisplay = ExpectedShots(
-            disablePenetrations,
-            penetrationProbability);
-        DestroyExpectedShotsDisplay = ExpectedShots(
-            destroyPenetrations,
-            penetrationProbability);
+        DisableExpectedShotsDisplay = FormatExpectedShots(expectedShots?.ToDisable);
+        DestroyExpectedShotsDisplay = FormatExpectedShots(expectedShots?.ToDestroy);
 
-        if (CurrentWeapon is null)
+        if (effectiveness is null)
         {
             SustainedRateDisplay = "—";
             RawDamagePerMinuteDisplay = "—";
@@ -613,14 +808,6 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         }
         else
         {
-            var effectiveness = WeaponEffectivenessCalculator.Calculate(
-                target,
-                state,
-                CurrentWeapon,
-                ammunition,
-                new ShotContext(
-                    DistanceMetres,
-                    geometry.AngleBonusPercent));
             SustainedRateDisplay = LocalizationService.Format(
                 "WikiLabRoundsPerMinute",
                 Number(effectiveness.SustainedRoundsPerMinute));
@@ -646,7 +833,9 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             VehicleSubsystem.TurretOrCannon,
             VehicleSubsystemTargets.TurretOrCannon,
             ammunition);
-        CriticalChanceNote = ammunition.CanDisableSubsystems
+        CriticalChanceNote = airAttack is { HasVerifiedSubsystemChances: false }
+            ? LocalizationService.Get("WikiLabAircraftUnknownCritical")
+            : ammunition.CanDisableSubsystems
             ? LocalizationService.Get("WikiLabCriticalConditional")
             : LocalizationService.Get("WikiLabCriticalUnavailable");
 
@@ -654,7 +843,8 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     }
 
     private AmmoProfile CurrentAmmunition =>
-        IsDirectAmmunitionMode
+        IsAircraftMode ? SelectedAircraftAttack.Ammunition
+        : IsDirectAmmunitionMode
             ? SelectedAmmunition
             : IsFieldWeaponMode
                 ? SelectedFieldWeapon.Weapon.CompatibleAmmunition[0]
@@ -672,9 +862,19 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
         VehicleSubsystemTargets targetFlag,
         AmmoProfile ammunition)
     {
+        if (IsAircraftMode && !SelectedAircraftAttack.HasVerifiedSubsystemChances)
+        {
+            return "—";
+        }
+        if (IsAircraftMode && FinalPenetrationChancePercent == 0)
+        {
+            return "0%";
+        }
+
         if (!ammunition.CanDisableSubsystems ||
             (ammunition.DisableableSubsystems & targetFlag) == 0 ||
-            !SelectedTargetTank.SubsystemDisableChances.TryGetValue(
+            SelectedTargetTank is not IArmouredCombatVehicleProfile armouredTarget ||
+            !armouredTarget.SubsystemDisableChances.TryGetValue(
                 subsystem,
                 out var baseChance))
         {
@@ -683,7 +883,7 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
 
         return $"{Number(Math.Clamp(
             baseChance *
-            ammunition.SubsystemDisableChanceMultiplier *
+            ammunition.GetSubsystemDisableChanceMultiplier(subsystem) *
             100,
             0,
             100))}%";
@@ -721,24 +921,29 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     private static string HitCount(int? hits) =>
         hits?.ToString(CultureInfo.CurrentCulture) ?? "∞";
 
-    private static string ExpectedShots(int? hits, double probability)
+    private static string FormatExpectedShots(double? shots) => shots switch
     {
-        if (hits is null || probability <= 0)
-        {
-            return "∞";
-        }
-
-        return Math.Ceiling(hits.Value / probability)
-            .ToString(CultureInfo.CurrentCulture);
-    }
+        null => "—",
+        double.PositiveInfinity => "∞",
+        double count => Number(count)
+    };
 
     private static string Damage(double minimum, double maximum) =>
         Math.Abs(minimum - maximum) < 0.001
             ? Number(minimum)
             : $"{Number(minimum)}–{Number(maximum)}";
 
-    private static string Range(WeaponProfile weapon) =>
-        weapon.MinimumRangeMetres > 0
+    private static string Range(WeaponProfile weapon)
+    {
+        if (weapon.EffectiveRangeMetres < weapon.MaximumRangeMetres)
+        {
+            return LocalizationService.Format(
+                "WikiLabEffectiveAndMaximumRange",
+                Number(weapon.EffectiveRangeMetres),
+                Number(weapon.MaximumRangeMetres));
+        }
+
+        return weapon.MinimumRangeMetres > 0
             ? LocalizationService.Format(
                 "WikiLabRangeBand",
                 Number(weapon.MinimumRangeMetres),
@@ -746,6 +951,7 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
             : LocalizationService.Format(
                 "WikiLabRangeMaximum",
                 Number(weapon.MaximumRangeMetres));
+    }
 
     private static string Seconds(double value) =>
         LocalizationService.Format(
@@ -787,6 +993,14 @@ public sealed class PenetrationLabViewModel : INotifyPropertyChanged
     {
         OnPropertyChanged(nameof(TargetSummary));
         OnPropertyChanged(nameof(SelectedAttackSummary));
+        OnPropertyChanged(nameof(AirBlastOffsetDisplay));
+        OnPropertyChanged(nameof(AirInnerBlastDiameter));
+        OnPropertyChanged(nameof(AirInnerBlastLeft));
+        OnPropertyChanged(nameof(AirInnerBlastTop));
+        OnPropertyChanged(nameof(AirTargetLeft));
+        OnPropertyChanged(nameof(AirBlastDamageDisplay));
+        OnPropertyChanged(nameof(AirStrikeSummary));
+        OnPropertyChanged(nameof(AirAttackAssumptions));
         OnPropertyChanged(nameof(CurrentDamageTypeIcon));
         OnPropertyChanged(nameof(BearingDisplay));
         OnPropertyChanged(nameof(HitZoneDisplay));
@@ -877,7 +1091,7 @@ public static class AttackDirectionGeometry
         var impactAngle = Math.Clamp(90 - difference, 0, 90);
         var angleBonus = zone == AttackZone.Front
             ? 0
-            : ApproximateAngleBonus(impactAngle);
+            : PenetrationCalculator.SideOrRearAngleBonus(impactAngle);
 
         return new AttackDirectionResult(
             bearing,
@@ -892,21 +1106,6 @@ public static class AttackDirectionGeometry
         return normalized < 0
             ? normalized + 360
             : normalized;
-    }
-
-    private static double ApproximateAngleBonus(double impactAngle)
-    {
-        if (impactAngle < 45)
-        {
-            return 0;
-        }
-
-        if (impactAngle >= 75)
-        {
-            return 40;
-        }
-
-        return 30 + (impactAngle - 45) / 30 * 10;
     }
 
     private static double SmallestDifference(double first, double second)

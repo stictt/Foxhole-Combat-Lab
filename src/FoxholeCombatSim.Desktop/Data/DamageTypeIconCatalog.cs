@@ -17,7 +17,7 @@ internal static class DamageTypeIconCatalog
             DamageType.Explosive => "SubtypeSEIcon.png",
             DamageType.Fire => "IconStatusFireState.png",
             DamageType.HeavyKinetic => "SubtypeHBIcon.png",
-            DamageType.HighExplosive => "SubtypeHEIcon.png",
+            DamageType.HighExplosive or DamageType.BombHighExplosive => "SubtypeHEIcon.png",
             DamageType.Incendiary => "SubtypeFireIcon.png",
             DamageType.IncendiaryHighExplosive => "SubtypeIHEIcon.png",
             DamageType.LightKinetic => "SubtypeSBIcon.png",

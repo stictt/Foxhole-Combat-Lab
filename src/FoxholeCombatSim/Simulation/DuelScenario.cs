@@ -10,7 +10,8 @@ public sealed record DuelScenario(
     double FirstAngleBonusPercent = 0,
     double SecondAngleBonusPercent = 0,
     bool GrantLongerRangeOpeningShot = false,
-    bool CaptureTimeline = true)
+    bool CaptureTimeline = true,
+    double? EncounterStartDistanceMetres = null)
 {
     public void Validate()
     {
@@ -19,6 +20,10 @@ public sealed record DuelScenario(
         First.Validate();
         Second.Validate();
         ArgumentOutOfRangeException.ThrowIfNegative(InitialDistanceMetres);
+        if (EncounterStartDistanceMetres is { } start)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(start, InitialDistanceMetres);
+        }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(TickSeconds);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaximumDurationSeconds);
 

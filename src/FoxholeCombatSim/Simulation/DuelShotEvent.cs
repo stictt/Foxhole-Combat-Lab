@@ -14,4 +14,5 @@ public sealed record DuelShotEvent(
     double HealthDamage,
     double ArmourDamage,
     double TargetHealthAfter,
-    double TargetArmourAfter);
+    double TargetArmourAfter,
+    double? FiredAtSeconds = null);

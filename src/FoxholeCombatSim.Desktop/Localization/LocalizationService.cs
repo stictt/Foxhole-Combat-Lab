@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using FoxholeCombatSim.Data;
 
 namespace FoxholeCombatSim.Desktop.Localization;
 
@@ -15,7 +16,7 @@ public static class LocalizationService
                 ["AppTitle"] = "Foxhole Combat Lab",
                 ["HeaderProduct"] = "COMBAT LAB",
                 ["HeaderSubtitle"] = "Исследовательский симулятор бронетехники",
-                ["GameDataVersion"] = "ДАННЫЕ ИГРЫ 1.65",
+                ["GameDataVersion"] = $"ДАННЫЕ ИГРЫ {GameData.Version}",
                 ["LanguageLabel"] = "ЯЗЫК",
                 ["ResearchModeLabel"] = "РЕЖИМ",
                 ["DuelMode"] = "Дуэль 1 × 1",
@@ -96,7 +97,7 @@ public static class LocalizationService
                 ["Shots"] = "Выстрелы",
                 ["Penetrations"] = "Пробития",
                 ["ModelLimitations"] =
-                    "Модель пока не учитывает модули, движение, развёртывание артиллерии, горение и время взрывателя Tremola. Огнемётные машины без механики пожара будут давать тайм-аут.",
+                    "Tremola взрывается через 4 секунды. Модель пока не учитывает модули, движение, развёртывание артиллерии и горение. Огнемётные машины могут давать тайм-аут.",
                 ["LocalCalculation"] =
                     "Локальный расчёт · данные не отправляются в сеть",
                 ["StatusReady"] = "Готов к расчёту",
@@ -155,7 +156,7 @@ public static class LocalizationService
                 ["AppTitle"] = "Foxhole Combat Lab",
                 ["HeaderProduct"] = "COMBAT LAB",
                 ["HeaderSubtitle"] = "Armoured vehicle research simulator",
-                ["GameDataVersion"] = "GAME DATA 1.65",
+                ["GameDataVersion"] = $"GAME DATA {GameData.Version}",
                 ["LanguageLabel"] = "LANGUAGE",
                 ["ResearchModeLabel"] = "MODE",
                 ["DuelMode"] = "1 × 1 duel",
@@ -235,7 +236,7 @@ public static class LocalizationService
                 ["Shots"] = "Shots",
                 ["Penetrations"] = "Penetrations",
                 ["ModelLimitations"] =
-                    "The model does not yet include subsystems, movement, artillery deployment, burning, or the Tremola fuse. Flame-only vehicles time out until fire is simulated.",
+                    "Tremola detonates after four seconds. The model omits subsystems, movement, artillery deployment, and burning. Flame-only vehicles may time out.",
                 ["LocalCalculation"] =
                     "Local calculation · no data is sent over the network",
                 ["StatusReady"] = "Ready to calculate",
@@ -291,7 +292,7 @@ public static class LocalizationService
                 ["AppTitle"] = "Foxhole 战斗实验室",
                 ["HeaderProduct"] = "战斗实验室",
                 ["HeaderSubtitle"] = "装甲车辆研究模拟器",
-                ["GameDataVersion"] = "游戏数据 1.65",
+                ["GameDataVersion"] = $"游戏数据 {GameData.Version}",
                 ["LanguageLabel"] = "语言",
                 ["ResearchModeLabel"] = "模式",
                 ["DuelMode"] = "1 对 1 决斗",
@@ -371,7 +372,7 @@ public static class LocalizationService
                 ["Shots"] = "射击",
                 ["Penetrations"] = "穿透",
                 ["ModelLimitations"] =
-                    "模型暂未包含子系统、移动、火炮部署、燃烧和 Tremola 引信。仅装备喷火器的车辆会超时，直到加入火焰模拟。",
+                    "Tremola 在四秒后爆炸。模型暂未包含子系统、移动、火炮部署及燃烧。仅装备喷火器的车辆可能超时。",
                 ["LocalCalculation"] = "本地计算 · 不会通过网络发送数据",
                 ["StatusReady"] = "准备计算",
                 ["StatusParametersChanged"] = "参数已更改——请重新开始模拟",

@@ -31,15 +31,20 @@ var tests = new (string Name, Action Run)[]
     ("Empty Brigand magazine loads one shell at a time", TestBrigandRoundLoading),
     ("One-second duel runs until a tank is destroyed", TestOneSecondDuel),
     ("Longer-range tank receives one opening shot", TestRangeAdvantageOpeningShot),
+    ("No free shot when weapons already share range", TestNoOpeningShotInsideSharedRange),
+    ("Secondary weapon can earn the opening shot", TestSecondaryWeaponOpeningShot),
+    ("Tremola explodes after launch, even after the shooter is destroyed", TestTremolaDelayedImpact),
     ("Weapons respect their minimum firing range", TestMinimumFiringRange),
     ("Batch simulation aggregates every duel", TestBatchAggregation),
     ("Batch simulation is reproducible by seed", TestBatchReproducibility),
     ("Large simulation ticks preserve deterministic batch results", TestLargeTickBatchEquivalence),
-    ("Tank catalog contains every current wiki Tanks vehicle", TestTankCatalogCompleteness),
+    ("Tank catalog contains expected profiles and durability", TestTankCatalogCompleteness),
     ("Catalog tags separate main, battle, and super tanks", TestMainBattleTankCatalogTag),
     ("Catalog ammunition contains current anti-tank calibres", TestAmmunitionCatalog),
+    ("Update 68 infantry ammunition resolves damage, wear and modifiers", TestUpdate68InfantryAmmunition),
     ("Field weapon catalog contains all current push guns", TestFieldWeaponCatalog),
     ("Combat targets keep resistance separate from optional Tank Armour", TestCombatTargetProtectionModel),
+    ("New unarmoured land vehicles use real resistance with no deflection", TestUnarmouredLandTargets),
     ("Armoured fighting vehicle catalog contains every current wiki vehicle", TestArmouredFightingVehicleCatalog),
     ("Tripod mounts stay empty and detachable in base vehicle profiles", TestArmouredVehicleWeaponInstallations),
     ("Armoured fighting vehicles run through the batch simulator", TestArmouredFightingVehicleSimulation),
@@ -47,6 +52,10 @@ var tests = new (string Name, Action Run)[]
     ("AFV dedicated ammunition feeds reloads in a full duel", TestArmouredFightingVehicleDedicatedAmmunition),
     ("Short-range AFV closes from the selected encounter distance", TestShortRangeArmouredFightingVehicleEngagement),
     ("Field weapon DPM and time model includes reload and armour wear", TestFieldWeaponEffectiveness),
+    ("Lab expected time accounts for the probability of reloads", TestExpectedReloadTime),
+    ("Ares and Predator disable below half health", TestSuperTankDisableThreshold),
+    ("Aircraft strike uses finite payload, blast falloff, range and target protection", TestAircraftGroundAttack),
+    ("Small naval targets use verified ship resistance and distinct Tank Armour status", TestNavalTargets),
     ("One-percent small-arms resistance resolves to one damage", TestSmallArmsMinimumDamage),
     ("Small arms distinguish Light Armour from Heavy Armour", TestSmallArmsResistanceClasses),
     ("Small arms damage health without wearing Tank Armour", TestSmallArmsDoNotWearTankArmour),
@@ -55,6 +64,8 @@ var tests = new (string Name, Action Run)[]
     ("Thornfall report covers every Colonial and armour variant", TestThornfallReport),
     ("Full report covers every cross-faction pair", TestFullWardenReportCoverage),
     ("Silverhand fires 40mm and 68mm independently", TestSilverhandMultipleWeapons),
+    ("Silverhand reloads both 68mm rounds together", TestSilverhandFullMagazineReload),
+    ("Separate-loader weapons follow sustained fire rate", TestLoaderCannonCadence),
     ("Armoured-combat ammunition flag excludes Tremola", TestArmouredCombatAmmunitionFlag),
     ("Mass-opponent ammunition filter removes Tremola", TestArmouredCombatAmmunitionFilter),
     ("Filtered vehicle without tank ammunition remains valid", TestUnarmedFilteredParticipant)
@@ -91,7 +102,9 @@ void TestWikiApRpgExample()
         ammo,
         shot);
 
-    AssertApproximately(47.5, result.FinalChancePercent);
+    AssertApproximately(46.68558653543692, result.FinalChancePercent);
+    AssertApproximately(0, PenetrationCalculator.Calculate(
+        silverhand, VehicleCombatState.Intact(silverhand), ammo, new ShotContext(35)).RangeBonusPercent);
 }
 
 void TestWikiDirectSideExample()
@@ -103,7 +116,7 @@ void TestWikiDirectSideExample()
     var shot = new ShotContext(DistanceMetres: 30, AngleBonusPercent: 40);
     var result = PenetrationCalculator.Calculate(silverhand, state, ammo, shot);
 
-    AssertApproximately(85, result.FinalChancePercent);
+    AssertApproximately(86.76776695296635, result.FinalChancePercent);
 }
 
 void TestWikiMaximumChanceExample()
@@ -116,7 +129,8 @@ void TestWikiMaximumChanceExample()
     var result = PenetrationCalculator.Calculate(silverhand, state, ammo, shot);
 
     AssertApproximately(67, result.ArmourBasedChancePercent);
-    AssertApproximately(97, result.FinalChancePercent);
+    AssertApproximately(98.76776695296637, result.FinalChancePercent);
+    AssertApproximately(28.2842712474619, PenetrationCalculator.SideOrRearAngleBonus(45));
 }
 
 void TestArcRpgException()
@@ -203,7 +217,7 @@ void TestThornfallProfile()
     tank.Validate();
 
     AssertEqual("Gallagher Thornfall Mk. VI", tank.Name);
-    AssertEqual("1.65", tank.GameVersion);
+    AssertEqual(GameData.Version, tank.GameVersion);
     AssertApproximately(2650, tank.Durability.MaximumHealth);
     AssertApproximately(11000, tank.Durability.MaximumArmour);
     AssertApproximately(33, tank.Durability.BasePenetrationChancePercent);
@@ -454,9 +468,7 @@ void TestShortRangeArmouredFightingVehicleEngagement()
     AssertEqual(100, result.FirstWins);
     AssertEqual(0, result.SecondWins);
     AssertEqual(0, result.Timeouts);
-    AssertTrue(
-        result.AverageShots >= 7,
-        "Knave must keep firing after its opening grenade at 28 m.");
+    AssertApproximately(5, result.AverageShots);
 }
 
 void TestDeflectedHit()
@@ -713,7 +725,7 @@ void TestRangeAdvantageOpeningShot()
     var scenario = CreateBrigandVsThornfallScenario(
         seed: 7,
         captureTimeline: true,
-        grantOpeningShot: true);
+        grantOpeningShot: true) with { EncounterStartDistanceMetres = 50 };
 
     var result = TankDuelSimulator.Run(scenario);
     var openingTick = result.Ticks.First();
@@ -723,7 +735,59 @@ void TestRangeAdvantageOpeningShot()
     AssertEqual("Brigand", openingShot.ShooterId);
     AssertApproximately(40, openingShot.DistanceMetres);
     AssertEqual(2, openingTick.First.Weapon.RoundsInMagazine);
-    AssertEqual(3, openingTick.Second.Weapon.RoundsInMagazine);
+    AssertEqual(2, openingTick.Second.Weapon.RoundsInMagazine);
+}
+
+void TestNoOpeningShotInsideSharedRange()
+{
+    var scenario = CreateBrigandVsThornfallScenario(7, true, true);
+    var baseline = TankDuelSimulator.Run(scenario with { GrantLongerRangeOpeningShot = false });
+    var result = TankDuelSimulator.Run(scenario);
+    AssertTrue(baseline.Shots.SequenceEqual(result.Shots), "Opening toggle changed a mutual-range encounter.");
+    AssertEqual(baseline.Outcome, result.Outcome);
+    AssertEqual(2, result.Shots.Count(shot => shot.TimeSeconds == 0));
+}
+
+void TestSecondaryWeaponOpeningShot()
+{
+    var scenario = new DuelScenario(
+        First: DuelParticipantSetup.StandardAllWeapons("Thornfall", TankCatalog.GallagherThornfallMkVI, 0),
+        Second: DuelParticipantSetup.StandardAllWeapons("Bardiche", TankCatalog.Bardiche86Ka, 0),
+        InitialDistanceMetres: 40, RandomSeed: 7, TickSeconds: 1, MaximumDurationSeconds: 5,
+        GrantLongerRangeOpeningShot: true, CaptureTimeline: true, EncounterStartDistanceMetres: 50);
+    var opening = TankDuelSimulator.Run(scenario).Ticks.First().Shots.Single();
+    AssertEqual("Bardiche", opening.ShooterId);
+    AssertEqual("12.7mm Coaxial Machine Gun", opening.WeaponName);
+    AssertApproximately(45, opening.DistanceMetres);
+}
+
+void TestTremolaDelayedImpact()
+{
+    var nemesis = TankCatalog.All.Single(tank => tank.CommonName == "Nemesis");
+    var thornfall = TankCatalog.GallagherThornfallMkVI;
+    var scenario = new DuelScenario(
+        First: DuelParticipantSetup.Standard("Thornfall", thornfall, thornfall.Weapons[0].Name,
+            AmmunitionCatalog.ArcRpg, 0) with { InitialVehicleState = new VehicleCombatState(100, 0) },
+        Second: DuelParticipantSetup.Standard("Nemesis", nemesis,
+            nemesis.Weapons.Single(weapon => weapon.CompatibleAmmunition.Contains(AmmunitionCatalog.TremolaGrenade)).Name,
+            AmmunitionCatalog.TremolaGrenade, 0) with { InitialVehicleState = new VehicleCombatState(100, 0) },
+        InitialDistanceMetres: 20, RandomSeed: 22, TickSeconds: 1, MaximumDurationSeconds: 10,
+        CaptureTimeline: true);
+    foreach (var tick in new[] { 1d, 10d })
+    {
+        var result = TankDuelSimulator.Run(scenario with { TickSeconds = tick });
+        AssertEqual(DuelOutcome.MutualDestruction, result.Outcome);
+        AssertEqual(1, result.SecondShotsFired);
+        var grenade = result.Shots.Single(shot => shot.ShooterId == "Nemesis");
+        AssertEqual<double?>(0, grenade.FiredAtSeconds);
+        AssertApproximately(4, grenade.TimeSeconds);
+        AssertApproximately(4, result.DurationSeconds);
+    }
+
+    var beforeFuse = TankDuelSimulator.Run(scenario with { MaximumDurationSeconds = 3 });
+    AssertEqual(DuelOutcome.FirstParticipantWon, beforeFuse.Outcome);
+    AssertEqual(1, beforeFuse.SecondShotsFired);
+    AssertEqual(0, beforeFuse.SecondPenetrations);
 }
 
 void TestMinimumFiringRange()
@@ -810,7 +874,7 @@ void TestTankCatalogCompleteness()
     AssertEqual(37, TankCatalog.All.Count);
     AssertEqual(17, TankCatalog.Colonials.Count);
     AssertEqual(20, TankCatalog.Wardens.Count);
-    AssertTrue(TankCatalog.All.All(tank => tank.GameVersion == "1.65"));
+    AssertTrue(TankCatalog.All.All(tank => tank.GameVersion == "1.68"));
     AssertTrue(TankCatalog.All.All(tank => tank.Weapons.Count > 0));
     AssertTrue(TankCatalog.All.All(tank => tank.Resistances == ResistanceCatalog.HeavyArmour));
     AssertTrue(TankCatalog.All.All(tank => tank.Durability.MaximumArmour > 0));
@@ -864,7 +928,7 @@ void TestTankCatalogCompleteness()
         ["Silverhand Lordscar - Mk. X"] = (3100, 14500, 28, 67),
         ["90T-v “Nemesis”"] = (3650, 10500, 33, 67),
         ["85K-b “Falchion”"] = (3650, 12725, 33, 67),
-        ["85K-a “Spatha”"] = (3650, 10500, 33, 70),
+        ["85K-a “Spatha”"] = (3650, 13300, 33, 67),
         ["85V-g “Talos”"] = (4000, 13550, 33, 67),
         ["86K-a “Bardiche”"] = (4000, 15650, 23, 67),
         ["86K-c “Ranseur”"] = (4000, 15650, 23, 67),
@@ -911,6 +975,42 @@ void TestTankCatalogCompleteness()
             expected.MaxPen,
             tank.Durability.MaximumPenetrationChancePercent);
     }
+
+    var spatha = TankCatalog.Spatha85Ka.Weapons.Single();
+    AssertApproximately(40, spatha.MaximumRangeMetres);
+    AssertApproximately(3.5, spatha.ReloadSeconds);
+    AssertApproximately(12, WeaponEffectivenessCalculator.SustainedRoundsPerMinute(spatha));
+    AssertApproximately(37.5, TankCatalog.Talos85Vg.Weapons.Single().MaximumRangeMetres);
+
+    var bardiche = TankCatalog.Bardiche86Ka.Weapons[0];
+    AssertEqual(2, bardiche.MagazineCapacity);
+    AssertEqual(45, bardiche.DedicatedAmmoCapacity);
+    AssertTrue(bardiche.ReloadIsPerRound);
+    AssertApproximately(0.25, TankCatalog.SilverhandMkIV.SubsystemDisableChances[VehicleSubsystem.Tracks]);
+    AssertApproximately(0.23, TankCatalog.NobleWidowMkXIV.SubsystemDisableChances[VehicleSubsystem.Tracks]);
+}
+
+void TestUnarmouredLandTargets()
+{
+    AssertEqual(5, LandVehicleReferenceCatalog.All.Count);
+    AssertEqual(3, LandVehicleReferenceCatalog.UnarmouredTargets.Count);
+    ICombatTargetProfile oracle = LandVehicleReferenceCatalog.UnarmouredTargets
+        .Single(item => item.Name == "Kb-12 “Oracle”");
+    AssertTrue(!oracle.HasTankArmour);
+    AssertApproximately(375, oracle.DisabledBelowHealth);
+
+    var state = new VehicleCombatState(oracle.MaximumHealth, 0);
+    var ammo = AmmunitionCatalog.FortyMillimetre;
+    var hit = ArmourWearCalculator.ApplyResolvedHit(
+        oracle, state, ammo, ammo.AverageRawDamage, penetrated: false);
+    AssertApproximately(420, hit.HealthDamageApplied);
+    AssertApproximately(0, hit.ArmourDamageApplied);
+    var weapon = TankCatalog.All.Single(tank => tank.CommonName == "Silverhand").Weapons
+        .Single(item => item.CompatibleAmmunition.Contains(ammo));
+    var effectiveness = WeaponEffectivenessCalculator.Calculate(
+        oracle, state, weapon, ammo, new ShotContext(20));
+    AssertApproximately(1, effectiveness.ExpectedShotsToDisable);
+    AssertApproximately(2, effectiveness.ExpectedShotsToDestroy);
 }
 
 void TestCombatTargetProtectionModel()
@@ -975,8 +1075,8 @@ void TestArmouredFightingVehicleCatalog()
         ["HH-a “Javelin”"] = (1350, 3200, 75, 90, VehicleResistanceType.LightArmour),
         ["HH-b “Hoplite”"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
         ["HH-d “Peltast”"] = (1350, 3200, 75, 90, VehicleResistanceType.LightArmour),
-        ["AB-11 “Doru”"] = (2000, 5450, 55, 90, VehicleResistanceType.LightArmour),
-        ["AB-8 “Acheron”"] = (2000, 5450, 55, 90, VehicleResistanceType.LightArmour),
+        ["AB-11 “Doru”"] = (1000, 5450, 55, 90, VehicleResistanceType.LightArmour),
+        ["AB-8 “Acheron”"] = (1000, 5450, 55, 90, VehicleResistanceType.LightArmour),
         ["T12 “Actaeon” Tankette"] = (1150, 7200, 60, 90, VehicleResistanceType.HeavyArmour),
         ["T13 “Deioneus” Rocket Battery"] = (1350, 7200, 55, 80, VehicleResistanceType.HeavyArmour),
         ["T14 “Vesta” Tankette"] = (1350, 7200, 55, 80, VehicleResistanceType.HeavyArmour),
@@ -992,7 +1092,7 @@ void TestArmouredFightingVehicleCatalog()
         ["Niska Mk. II Blinder"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
         ["Niska Mk. III Scar Twin"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
         ["Niska-Rycker Mk. IX Skycaller"] = (1500, 4600, 65, 90, VehicleResistanceType.LightArmour),
-        ["Mulloy LPC"] = (2000, 5450, 55, 90, VehicleResistanceType.LightArmour)
+        ["Mulloy LPC"] = (1000, 5450, 55, 90, VehicleResistanceType.LightArmour)
     };
 
     AssertEqual(24, vehicles.Count);
@@ -1033,7 +1133,7 @@ void TestArmouredFightingVehicleCatalog()
     AssertTrue(vehicles.All(vehicle =>
         vehicle.HasTankArmour &&
         vehicle.Durability.MaximumArmour > 0 &&
-        vehicle.GameVersion == "1.65"));
+        vehicle.GameVersion == GameData.Version));
     AssertTrue(vehicles.All(vehicle =>
         !vehicle.Name.Contains("Flying Squid", StringComparison.Ordinal)));
 
@@ -1070,6 +1170,7 @@ void TestArmouredFightingVehicleCatalog()
 
     var mulloy = vehicles.Single(vehicle => vehicle.Name == "Mulloy LPC");
     AssertApproximately(0.50, mulloy.DisableThresholdPercent);
+    AssertApproximately(500, mulloy.DisabledBelowHealth);
     AssertApproximately(
         0.15,
         mulloy.SubsystemDisableChances[VehicleSubsystem.Tracks]);
@@ -1138,9 +1239,154 @@ void TestMainBattleTankCatalogTag()
     AssertTrue(!mainBattleTanks.Intersect(battleAndSuperTanks).Any());
 }
 
+void TestUpdate68InfantryAmmunition()
+{
+    var silverhand = TankCatalog.All.Single(tank => tank.CommonName == "Silverhand");
+    var intact = new VehicleCombatState(
+        silverhand.MaximumHealth, silverhand.Durability.MaximumArmour);
+    var bolt = AmmunitionCatalog.BoltOfZeus;
+    var arrow = AmmunitionCatalog.WhiteArrow;
+
+    AssertApproximately(50, PenetrationCalculator.Calculate(
+        silverhand.Durability, intact, bolt, new ShotContext(15)).FinalChancePercent);
+    AssertApproximately(55, PenetrationCalculator.Calculate(
+        silverhand.Durability, intact, bolt, new ShotContext(10)).FinalChancePercent);
+    AssertApproximately(95, PenetrationCalculator.Calculate(
+        silverhand.Durability, intact, bolt, new ShotContext(10, 40)).FinalChancePercent);
+    AssertApproximately(2, bolt.GetSubsystemDisableChanceMultiplier(VehicleSubsystem.Tracks));
+    AssertApproximately(2, bolt.GetSubsystemDisableChanceMultiplier(VehicleSubsystem.FuelTank));
+    AssertApproximately(1.5, bolt.GetSubsystemDisableChanceMultiplier(VehicleSubsystem.TurretOrCannon));
+
+    var boltHit = ArmourWearCalculator.ApplyResolvedHit(silverhand, intact, bolt, 1000, penetrated: true);
+    AssertApproximately(1000, boltHit.HealthDamageApplied);
+    AssertApproximately(1000, boltHit.ArmourDamageApplied);
+    var bounce = ArmourWearCalculator.ApplyResolvedHit(silverhand, intact, bolt, 1000, penetrated: false);
+    AssertEqual(intact, bounce.StateAfter);
+
+    AssertEqual(DamageType.AntiTankExplosive, arrow.DamageType);
+    var arrowHit = ArmourWearCalculator.ApplyResolvedHit(silverhand, intact, arrow, arrow.AverageRawDamage, penetrated: false);
+    AssertApproximately(100, arrowHit.HealthDamageApplied);
+    AssertApproximately(100, arrowHit.ArmourDamageApplied);
+    AssertTrue(!arrow.IsArmouredCombatAmmunition && !bolt.IsArmouredCombatAmmunition);
+}
+
+void TestAircraftGroundAttack()
+{
+    AssertEqual(7, AircraftCatalog.All.Count);
+    var wyvern = AircraftCatalog.All.Single(plane => plane.Name == "Tulka S2 Wyvern").GroundAttack;
+    var myrmidon = AircraftCatalog.All.Single(plane => plane.Name.Contains("Myrmidon")).GroundAttack;
+    var koronides = FieldWeaponCatalog.All.Single(gun => gun.Class == FieldWeaponClass.FieldArtillery);
+    AssertEqual(VehicleResistanceType.LightArmour, koronides.ResistanceType);
+    AssertTrue(((ICombatTargetProfile)koronides).TankArmour is null);
+    var fieldState = new VehicleCombatState(koronides.MaximumHealth, 0);
+
+    var barrage = AirStrikeCalculator.Calculate(wyvern, koronides, fieldState, 12, 50, 0);
+    AssertApproximately(220, barrage.DamageAfterResistancePerImpact);
+    AssertEqual<int?>(4, barrage.ImpactToDisable);
+    AssertEqual<int?>(5, barrage.ImpactToDestroy);
+    AssertEqual<double?>(1.5, barrage.TimeToDisableSeconds);
+    AssertEqual<double?>(2, barrage.TimeToDestroySeconds);
+    AssertApproximately(0, barrage.FinalState.Health);
+    AssertApproximately(0, barrage.FirstImpact.ArmourDamageApplied);
+    var shortBurst = AirStrikeCalculator.Calculate(wyvern, koronides, fieldState, 4, 50, 0);
+    AssertApproximately(120, shortBurst.FinalState.Health);
+    AssertEqual<int?>(null, shortBurst.ImpactToDestroy);
+    AssertEqual<int?>(5, shortBurst.HitsRequiredToDestroy);
+    AssertEqual<int?>(4, shortBurst.HitsRequiredToDisable);
+
+    var edge = AirStrikeCalculator.Calculate(wyvern, koronides, fieldState, 1, 75, 1.25);
+    AssertTrue(edge.IsInRange);
+    AssertApproximately(110, edge.DamageAfterResistancePerImpact);
+    var tooFar = AirStrikeCalculator.Calculate(wyvern, koronides, fieldState, 12, 75.1, 0);
+    AssertTrue(!tooFar.IsInRange && tooFar.FinalState == fieldState);
+    var outsideBlast = AirStrikeCalculator.Calculate(wyvern, koronides, fieldState, 12, 45, 2);
+    AssertTrue(outsideBlast.IsInRange && outsideBlast.FinalState == fieldState);
+    AssertThrows<ArgumentOutOfRangeException>(() =>
+        AirStrikeCalculator.Calculate(wyvern, koronides, fieldState, 13, 30, 0));
+
+    var tank = TankCatalog.All.Single(item => item.CommonName == "Silverhand");
+    var tankState = new VehicleCombatState(tank.MaximumHealth, tank.Durability.MaximumArmour);
+    var dive = AirStrikeCalculator.Calculate(myrmidon, tank, tankState, 2, 0, 4);
+    AssertApproximately(0.5, dive.BlastDamageMultiplier);
+    AssertApproximately(468.5, dive.DamageAfterResistancePerImpact);
+    AssertApproximately(tankState.Health - 937, dive.FinalState.Health);
+    AssertApproximately(tankState.Armour - 937, dive.FinalState.Armour);
+    AssertEqual<int?>(null, dive.ImpactToDisable);
+    AssertApproximately(7, myrmidon.Ammunition.GetSubsystemDisableChanceMultiplier(VehicleSubsystem.Tracks));
+    var harpy = AircraftCatalog.All.Single(plane => plane.Name.Contains("Harpy"));
+    AssertEqual(2, harpy.AttackOptions.Count());
+    AssertTrue(harpy.GroundAttack.SingleImpactSample);
+    AssertApproximately(35.15625, AirStrikeCalculator.Calculate(
+        harpy.GroundAttack, tank, tankState, 1, 0, 0).DamageAfterResistancePerImpact);
+    AssertEqual<double?>(5, AircraftCatalog.All.Single(plane => plane.Name.Contains("White Raven")).GroundAttack.ReloadSeconds);
+    var heavyBomb = AircraftCatalog.All.Single(plane => plane.Name.Contains("Tzykalia")).GroundAttack;
+    AssertEqual(35, heavyBomb.PayloadCapacity);
+    AssertEqual(DamageType.BombHighExplosive, heavyBomb.Ammunition.DamageType);
+    AssertApproximately(360, AirStrikeCalculator.Calculate(heavyBomb, tank, tankState, 1, 0, 7).DamageAfterResistancePerImpact);
+    var siren = AircraftCatalog.All.Single(plane => plane.Name.Contains("Siren")).GroundAttack;
+    var onLand = AirStrikeCalculator.Calculate(siren, tank, tankState, 2, 0, 0);
+    AssertTrue(!onLand.CanTarget && onLand.FinalState == tankState);
+}
+
+void TestNavalTargets()
+{
+    AssertEqual(19, SmallShipCatalog.All.Count);
+    AssertEqual(12, SmallShipCatalog.All.Select(ship => ship.Class).Distinct().Count());
+    AssertEqual(19, LaboratoryTargetCatalog.Get(LaboratoryTargetCategory.SmallShips).Count);
+    var labTanks = LaboratoryTargetCatalog.Get(LaboratoryTargetCategory.Tanks);
+    AssertEqual(TankCatalog.All.Count + 2, labTanks.Count);
+    foreach (var target in labTanks.OfType<LandVehicleReference>())
+    {
+        AssertTrue(target.HasUnquantifiedTankArmour && target.TankArmour is null);
+        AssertEqual(VehicleResistanceType.HeavyArmour, target.ResistanceType);
+        AssertEqual<double?>(25, target.IntactArmourPenetrationChancePercent);
+        AssertApproximately(62.5, PenetrationCalculator.CalculateForIntactArmour(
+            target.IntactArmourPenetrationChancePercent!.Value, AmmunitionCatalog.ArcRpg, new ShotContext(10, 40))
+            .FinalChancePercent);
+        AssertEqual(LaboratoryTargetCategory.Tanks, LaboratoryTargetCatalog.CategoryOf(target));
+    }
+    AssertTrue(LaboratoryTargetCatalog.Get(LaboratoryTargetCategory.FieldWeapons).All(target => target is FieldWeaponProfile));
+    AssertTrue(LaboratoryTargetCatalog.Get(LaboratoryTargetCategory.OtherVehicles).All(
+        target => target is ArmouredFightingVehicleProfile or UnarmouredLandVehicleTarget));
+    var expectedShip = new double[] { .50, .15, 1, .30, .50, .01, .01, .75, 1, 1, .01, .01, .75 };
+    var expectedArmoured = new double[] { .50, .15, .50, .30, .50, .01, .01, .75, 0, 1, .01, .01, .75 };
+    AssertSequence(expectedShip, Enum.GetValues<DamageType>().Select(ResistanceCatalog.Ship.GetDamageTakenMultiplier).ToArray());
+    AssertSequence(expectedArmoured, Enum.GetValues<DamageType>().Select(ResistanceCatalog.ArmouredShip.GetDamageTakenMultiplier).ToArray());
+
+    ICombatTargetProfile charon = SmallShipCatalog.All.Single(ship => ship.Name.Contains("Charon"));
+    ICombatTargetProfile strider = SmallShipCatalog.All.Single(ship => ship.Name == "Strider");
+    AssertTrue(charon.HasUnquantifiedTankArmour && strider.HasUnquantifiedTankArmour);
+    var chart = new VehicleCombatState(charon.MaximumHealth, 0);
+    var bomber = AircraftCatalog.All.Single(plane => plane.Name.Contains("Welkinrive")).GroundAttack;
+    AssertApproximately(900, AirStrikeCalculator.Calculate(bomber, charon, chart, 1, 0, 0).DamageAfterResistancePerImpact);
+    var torpedo = AircraftCatalog.All.Single(plane => plane.Name.Contains("Siren")).GroundAttack;
+    AssertApproximately(1112.25, AirStrikeCalculator.Calculate(torpedo, charon, chart, 1, 0, 0).DamageAfterResistancePerImpact);
+    var striderState = new VehicleCombatState(strider.MaximumHealth, 0);
+    var wyvern = AircraftCatalog.All.Single(plane => plane.Name == "Tulka S2 Wyvern");
+    var rockets = AirStrikeCalculator.Calculate(wyvern.GroundAttack, charon, chart, 12, 30, 0);
+    AssertApproximately(110, rockets.DamageAfterResistancePerImpact);
+    AssertApproximately(530, rockets.FinalState.Health);
+    AssertEqual<int?>(17, rockets.HitsRequiredToDestroy);
+    AssertEqual<int?>(null, rockets.ImpactToDestroy);
+    AssertApproximately(220,
+        AirStrikeCalculator.Calculate(wyvern.GroundAttack, strider, striderState, 12, 30, 0).DamageAfterResistancePerImpact);
+    var defensive = wyvern.AttackOptions.Single(attack => attack.IsDirectFire);
+    var mg = AirStrikeCalculator.Calculate(defensive, charon, chart, 75, 30, 0);
+    AssertApproximately(1, mg.DamageAfterResistancePerImpact);
+    AssertApproximately(1775, mg.FinalState.Health);
+    AssertEqual<int?>(1850, mg.HitsRequiredToDestroy);
+    var cannon = AircraftCatalog.All.Single(plane => plane.Name.Contains("White Raven")).GroundAttack;
+    var ground = FieldWeaponCatalog.All.First(gun => gun.Class == FieldWeaponClass.FieldArtillery);
+    AssertApproximately(15.1875, AirStrikeCalculator.Calculate(
+        cannon, ground, new VehicleCombatState(ground.MaximumHealth, 0), 50, 30, 4).DamageAfterResistancePerImpact);
+    var forty = TankCatalog.SilverhandMkIV.Weapons[0];
+    AssertThrows<NotSupportedException>(() =>
+        WeaponEffectivenessCalculator.Calculate(charon, chart, forty, AmmunitionCatalog.FortyMillimetre, new ShotContext(30)));
+}
+
 void TestAmmunitionCatalog()
 {
-    AssertEqual(28, AmmunitionCatalog.All.Count);
+    AssertEqual(35, AmmunitionCatalog.All.Count);
     AssertApproximately(600, AmmunitionCatalog.FortyMillimetre.MinimumRawDamage);
     AssertApproximately(1.5, AmmunitionCatalog.SixtyEightMillimetre.PenetrationMultiplier);
     AssertApproximately(1750, AmmunitionCatalog.SeventyFiveMillimetre.MinimumRawDamage);
@@ -1183,6 +1429,10 @@ void TestFieldWeaponCatalog()
     AssertApproximately(4000, smelter.MaximumHealth);
     AssertApproximately(45, smelter.Weapon.MaximumRangeMetres);
     AssertApproximately(1.35, smelter.Weapon.DamageMultiplier);
+
+    var stockade = FieldWeaponCatalog.All.Single(item => item.Name == "Balfour Stockade 75mm");
+    AssertApproximately(42.5, stockade.Weapon.EffectiveRangeMetres);
+    AssertApproximately(47.5, stockade.Weapon.MaximumRangeMetres);
 
     var waspNest = FieldWeaponCatalog.All.Single(item =>
         item.Name.Contains("Wasp Nest", StringComparison.Ordinal));
@@ -1231,6 +1481,36 @@ void TestFieldWeaponEffectiveness()
     AssertTrue(!outOfRange.IsInRange);
     AssertTrue(double.IsPositiveInfinity(
         outOfRange.ExpectedTimeToDestroySeconds));
+}
+
+void TestExpectedReloadTime()
+{
+    var target = TankCatalog.SilverhandMkIV;
+    var ammo = CreateShell("Test AP", 2) with
+    {
+        ReceivesRangeBonus = false, DegradesTankArmour = false, MinimumRawDamage = 10, MaximumRawDamage = 10
+    };
+    var weapon = new WeaponProfile("Test gun", [ammo], 40, 40, 2, 6, 1);
+    var state = new VehicleCombatState(1, target.Durability.MaximumArmour);
+    var shot = new ShotContext(40);
+    var fullMagazine = WeaponEffectivenessCalculator.Calculate(target, state, weapon, ammo, shot);
+    var oneAtATime = WeaponEffectivenessCalculator.Calculate(target, state, weapon with { ReloadIsPerRound = true }, ammo, shot);
+    // At p=1/2, E[shots]=2, but P(shots>2)=1/4 still incurs a reload.
+    // E[full reloads]=1/4+1/16+...=1/3; E[round reloads]=1/2.
+    AssertApproximately(2, fullMagazine.ExpectedShotsToDestroy);
+    AssertApproximately(3, fullMagazine.ExpectedTimeToDestroySeconds);
+    AssertApproximately(4, oneAtATime.ExpectedTimeToDestroySeconds);
+    var exactTremola = WeaponEffectivenessCalculator.Calculate(target, state,
+        weapon with { CompatibleAmmunition = [AmmunitionCatalog.TremolaGrenade] },
+        AmmunitionCatalog.TremolaGrenade, shot);
+    AssertApproximately(1, exactTremola.ExpectedShotsToDestroy);
+    AssertApproximately(4, exactTremola.ExpectedTimeToDestroySeconds);
+}
+
+void TestSuperTankDisableThreshold()
+{
+    AssertApproximately(4625, ((ICombatTargetProfile)TankCatalog.AresO75b).DisabledBelowHealth);
+    AssertApproximately(6000, ((ICombatTargetProfile)TankCatalog.CullenPredatorMkIII).DisabledBelowHealth);
 }
 
 void TestSmallArmsMinimumDamage()
@@ -1296,7 +1576,8 @@ void TestWeaponDamageMultiplier()
     var lordscar = TankCatalog.SilverhandLordscarMkX.Weapons.Single();
 
     AssertApproximately(1.2, outlaw.DamageMultiplier);
-    AssertApproximately(1.75, widow.DamageMultiplier);
+    AssertApproximately(1.325, widow.DamageMultiplier);
+    AssertApproximately(1.2, TankCatalog.Spatha85Ka.Weapons.Single().DamageMultiplier);
     AssertApproximately(0.686, lordscar.DamageMultiplier);
 
     var outlawTank = TankCatalog.GallagherOutlawMkII;
@@ -1438,7 +1719,58 @@ void TestSilverhandMultipleWeapons()
     AssertEqual(2, silverhandShots.Length);
     AssertTrue(silverhandShots.Any(shot => shot.WeaponName == "40mm Cannon"));
     AssertTrue(silverhandShots.Any(shot => shot.WeaponName == "68mm Cannon"));
-    AssertTrue(result.First.Weapons.All(state => state.RoundsInMagazine == 0));
+    AssertEqual(0, result.First.Weapons[0].RoundsInMagazine);
+    AssertEqual(1, result.First.Weapons[1].RoundsInMagazine);
+}
+
+void TestSilverhandFullMagazineReload()
+{
+    var cannon = TankCatalog.SilverhandMkIV.Weapons[1];
+    var timeline = MagazineWeaponController.Advance(
+        cannon, WeaponRuntimeState.FullyLoaded(cannon), tickSeconds: 11, shouldFire: true);
+
+    AssertSequence([0, 2, 8.5, 10.5], timeline.Shots.Select(shot => shot.OffsetSeconds).ToArray());
+    var reload = timeline.Events.Single(item => item.Type == WeaponTimelineEventType.MagazineLoaded);
+    AssertApproximately(8.5, reload.OffsetSeconds);
+    AssertEqual(2, reload.RoundsInMagazine);
+    AssertEqual(33, reload.RoundsInReserve);
+    AssertApproximately(8.5, WeaponEffectivenessCalculator.TimeToFireExpectedShots(cannon, 3));
+}
+
+void TestLoaderCannonCadence()
+{
+    var loadedByCrew = new (TankProfile Tank, double SecondsBetweenShots)[]
+    {
+        (TankCatalog.SilverhandLordscarMkX, 6),
+        (TankCatalog.Talos85Vg, 6),
+        (TankCatalog.Lance25Hasta, 6),
+        (TankCatalog.Lance36, 6),
+        (TankCatalog.FloodMkI, 6),
+        (TankCatalog.FloodJuggernautMkVII, 6),
+        (TankCatalog.CullenPredatorMkIII, 6),
+        (TankCatalog.Lance46Sarissa, 3),
+        (TankCatalog.FloodMkIXStain, 3)
+    };
+
+    foreach (var (tank, interval) in loadedByCrew)
+    {
+        var weapon = tank.Weapons[0];
+        var timeline = MagazineWeaponController.Advance(
+            weapon, WeaponRuntimeState.FullyLoaded(weapon),
+            tickSeconds: interval * 2 + 0.1, shouldFire: true);
+
+        AssertSequence([0, interval, interval * 2], timeline.Shots.Select(shot => shot.OffsetSeconds).ToArray());
+        AssertApproximately(60 / interval, WeaponEffectivenessCalculator.SustainedRoundsPerMinute(weapon));
+        AssertApproximately(interval * 2, WeaponEffectivenessCalculator.TimeToFireExpectedShots(weapon, 3));
+    }
+
+    var ares = TankCatalog.AresO75b.Weapons.Single();
+    var aresTimeline = MagazineWeaponController.Advance(
+        ares, WeaponRuntimeState.FullyLoaded(ares), tickSeconds: 6.7, shouldFire: true);
+    AssertSequence([0, 0.2, 6.4, 6.6], aresTimeline.Shots.Select(shot => shot.OffsetSeconds).ToArray());
+    AssertApproximately(18.75, WeaponEffectivenessCalculator.SustainedRoundsPerMinute(ares));
+    AssertApproximately(0.2, WeaponEffectivenessCalculator.TimeToFireExpectedShots(ares, 2));
+    AssertApproximately(6.4, WeaponEffectivenessCalculator.TimeToFireExpectedShots(ares, 3));
 }
 
 static DuelScenario CreateBrigandVsThornfallScenario(

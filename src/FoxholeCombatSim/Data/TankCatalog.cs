@@ -3,15 +3,12 @@ using FoxholeCombatSim.Domain;
 namespace FoxholeCombatSim.Data;
 
 /// <summary>
-/// Combat profiles verified against the current wiki.gg vehicle infoboxes.
-/// The catalog contains every currently available vehicle listed in the
-/// Tanks section of the official Land Vehicles page.
+/// Combat profiles based on Foxhole Wiki and Siege Camp balance notes.
 /// </summary>
 public static partial class TankCatalog
 {
-    private const string GameVersion = "1.65";
-
     private static readonly DateOnly VerificationDate = new(2026, 7, 26);
+    private static readonly DateOnly Update68NotesDate = new(2026, 12, 7);
 
     public static TankProfile SilverhandMkIV { get; } = CreateSilverhand();
 
@@ -112,7 +109,7 @@ public static partial class TankCatalog
             armour: 17000,
             minimumPenetrationPercent: 25,
             maximumPenetrationPercent: 67,
-            tracksDisableChance: 0.30,
+            tracksDisableChance: 0.25,
             fuelTankDisableChance: 0.20,
             weaponDisableChance: 0.20,
             crew: 4,
@@ -134,12 +131,14 @@ public static partial class TankCatalog
                     "68mm Cannon",
                     AmmunitionCatalog.SixtyEightMillimetre,
                     range: 35,
-                    magazine: 1,
+                    magazine: 2,
+                    // The 1.68 notes confirm the two-round reload. Timings are carried over from 1.67.
                     reload: 4.5,
                     firingCycle: 2,
-                    fireRate: 9.2,
+                    fireRate: 120d / (4.5 + 2 * 2),
                     reserve: 35)
-            ]);
+            ],
+            verifiedOn: Update68NotesDate);
 
     private static TankProfile CreateLordscar() =>
         CreateTank(
@@ -161,17 +160,15 @@ public static partial class TankCatalog
             repair: new RepairProfile(207, 15),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "94.5mm Cannon",
                     AmmunitionCatalog.NinetyFourPointFiveMillimetre,
                     range: 40,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 2,
                     fireRate: 10,
                     reserve: 12,
                     damageMultiplier: 0.686)
-            ]);
+            ],
+            verifiedOn: Update68NotesDate);
 
     private static TankProfile CreateNemesis() =>
         CreateTank(
@@ -253,9 +250,10 @@ public static partial class TankCatalog
             faction: Faction.Colonial,
             tankClass: TankClass.AssaultTank,
             health: 3650,
-            armour: 10500,
+            // Siege Camp gives an approximate +27% over the previous 10,500.
+            armour: 13300,
             minimumPenetrationPercent: 33,
-            maximumPenetrationPercent: 70,
+            maximumPenetrationPercent: 67,
             tracksDisableChance: 0.25,
             fuelTankDisableChance: 0.25,
             weaponDisableChance: 0.20,
@@ -268,13 +266,15 @@ public static partial class TankCatalog
                 Weapon(
                     "40mm Cannon",
                     AmmunitionCatalog.FortyMillimetre,
-                    range: 45,
+                    range: 40,
                     magazine: 1,
-                    reload: 4,
+                    reload: 3.5,
                     firingCycle: 1.5,
-                    fireRate: 10.9,
-                    reserve: 45)
-            ]);
+                    fireRate: 12,
+                    reserve: 45,
+                    damageMultiplier: 1.2)
+            ],
+            verifiedOn: Update68NotesDate);
 
     private static TankProfile CreateTalos() =>
         CreateTank(
@@ -296,16 +296,14 @@ public static partial class TankCatalog
             repair: new RepairProfile(174, 23),
             weapons:
             [
-                Weapon(
+                LoaderCannon(
                     "75mm Cannon",
                     AmmunitionCatalog.SeventyFiveMillimetre,
-                    range: 40,
-                    magazine: 1,
-                    reload: 6,
-                    firingCycle: 0,
+                    range: 37.5,
                     fireRate: 10,
                     reserve: 12)
-            ]);
+            ],
+            verifiedOn: Update68NotesDate);
 
     private static TankProfile CreateBardiche() =>
         CreateTank(
@@ -331,11 +329,11 @@ public static partial class TankCatalog
                     "68mm Short-Barrel Cannon",
                     AmmunitionCatalog.SixtyEightMillimetre,
                     range: 35,
-                    magazine: 3,
+                    magazine: 2,
                     reload: 4.5,
                     firingCycle: 0.8,
                     fireRate: 11.3,
-                    reserve: 40,
+                    reserve: 45,
                     reloadIsPerRound: true),
                 Weapon(
                     "12.7mm Coaxial Machine Gun",
@@ -348,7 +346,8 @@ public static partial class TankCatalog
                     fireRate: 200,
                     reserve: 30,
                     reserveUnit: DedicatedAmmoStorageUnit.Magazines)
-            ]);
+            ],
+            verifiedOn: Update68NotesDate);
 
     private static TankProfile CreateRanseur() =>
         CreateTank(
@@ -575,12 +574,13 @@ public static partial class TankCatalog
             armour: 17650,
             minimumPenetrationPercent: 22,
             maximumPenetrationPercent: 50,
-            tracksDisableChance: 0.20,
+            tracksDisableChance: 0.23,
             fuelTankDisableChance: 0.40,
             weaponDisableChance: 0.20,
             crew: 3,
-            fuel: new FuelProfile(325, 15.75),
-            mobility: new MobilityProfile(3.94, 3.94, CanCrossTrenches: true),
+            fuel: new FuelProfile(350, 21),
+            // Approximate +40% over 3.94 m/s, using the existing road/off-road ratio.
+            mobility: new MobilityProfile(5.5, 5.5, CanCrossTrenches: true),
             repair: new RepairProfile(158, 14),
             weapons:
             [
@@ -593,8 +593,9 @@ public static partial class TankCatalog
                     firingCycle: 2,
                     fireRate: 9.2,
                     reserve: 50,
-                    damageMultiplier: 1.75)
-            ]);
+                    damageMultiplier: 1.325)
+            ],
+            verifiedOn: Update68NotesDate);
 
     private static TankProfile CreateTank(
         string name,
@@ -616,13 +617,15 @@ public static partial class TankCatalog
         IReadOnlyList<WeaponProfile> weapons,
         VehicleResistanceType resistanceType =
             VehicleResistanceType.HeavyArmour,
-        VehicleCatalogTag catalogTags = VehicleCatalogTag.MainBattleTank)
+        VehicleCatalogTag catalogTags = VehicleCatalogTag.MainBattleTank,
+        DateOnly? verifiedOn = null,
+        double disableThresholdPercent = 0.30)
     {
         var tank = new TankProfile(
             Name: name,
             CommonName: commonName,
-            GameVersion: GameVersion,
-            VerifiedOn: VerificationDate,
+            GameVersion: GameData.Version,
+            VerifiedOn: verifiedOn ?? VerificationDate,
             Source: new Uri($"https://foxhole.wiki.gg/wiki/{sourceSlug}"),
             Faction: faction,
             Class: tankClass,
@@ -632,7 +635,7 @@ public static partial class TankCatalog
                 MaximumArmour: armour,
                 BasePenetrationChancePercent: minimumPenetrationPercent,
                 MaximumPenetrationChancePercent: maximumPenetrationPercent),
-            DisableThresholdPercent: 0.30,
+            DisableThresholdPercent: disableThresholdPercent,
             Resistances: ResistanceCatalog.Get(resistanceType),
             SubsystemDisableChances: new Dictionary<VehicleSubsystem, double>
             {
@@ -650,6 +653,28 @@ public static partial class TankCatalog
         tank.Validate();
         return tank;
     }
+
+    // For a single-round gun with a separate loader, the published cadence
+    // is the complete cycle. The simulation treats the interval as one reload.
+    private static WeaponProfile LoaderCannon(
+        string name,
+        AmmoProfile ammunition,
+        double range,
+        double fireRate,
+        int reserve,
+        double damageMultiplier = 1,
+        double minimumRange = 0) =>
+        Weapon(
+            name,
+            ammunition,
+            range,
+            magazine: 1,
+            reload: 60 / fireRate,
+            firingCycle: 0,
+            fireRate: fireRate,
+            reserve: reserve,
+            damageMultiplier: damageMultiplier,
+            minimumRange: minimumRange);
 
     private static WeaponProfile Weapon(
         string name,

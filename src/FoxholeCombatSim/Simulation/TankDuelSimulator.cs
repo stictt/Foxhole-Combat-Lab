@@ -26,115 +26,90 @@ public static class TankDuelSimulator
         var firstPenetrations = 0;
         var secondShotsFired = 0;
         var secondPenetrations = 0;
+        PriorityQueue<PendingShot, (double Arrival, long Sequence)>? delayedImpacts = null;
+        long nextImpactSequence = 0;
+        double? destructionTime = null;
+
+        void EnqueueImpact(PendingShot shot) =>
+            (delayedImpacts ??= new()).Enqueue(shot, (shot.TimeSeconds, nextImpactSequence++));
+
+        bool IsRelevant(PendingShot shot) => shot.ShooterIndex == 0 ? !second.IsDestroyed : !first.IsDestroyed;
 
         if (scenario.GrantLongerRangeOpeningShot)
         {
-            var firstRange = first.Setup.Weapons.Count == 0
+            var startDistance = scenario.EncounterStartDistanceMetres ?? distance;
+            var firstCandidate = FindOpeningWeapon(first, startDistance);
+            var secondCandidate = FindOpeningWeapon(second, startDistance);
+            var firstRange = firstCandidate?.Reach ?? -1;
+            var secondRange = secondCandidate?.Reach ?? -1;
+            var openingShooterIndex = firstRange > secondRange + EventTimeTolerance
                 ? 0
-                : first.Setup.Weapons[0].Weapon.MaximumRangeMetres;
-            var secondRange = second.Setup.Weapons.Count == 0
-                ? 0
-                : second.Setup.Weapons[0].Weapon.MaximumRangeMetres;
-            var openingShooterIndex = firstRange > secondRange
-                ? 0
-                : secondRange > firstRange
+                : secondRange > firstRange + EventTimeTolerance
                     ? 1
                     : -1;
 
-            if (openingShooterIndex >= 0)
+            if (openingShooterIndex >= 0 &&
+                Math.Max(firstRange, secondRange) > distance + EventTimeTolerance)
             {
                 var shooter = openingShooterIndex == 0 ? first : second;
                 var target = openingShooterIndex == 0 ? second : first;
-                var openingDistance =
-                    shooter.Setup.Weapons[0].Weapon.MaximumRangeMetres;
-                var openingWeaponIndexes =
-                    shooter.Weapons.Count > 0 &&
-                    shooter.Weapons[0].Action == WeaponAction.Ready &&
-                    shooter.Weapons[0].RoundsInMagazine > 0
-                        ? new[] { 0 }
-                        : [];
-
-                if (openingWeaponIndexes.Length > 0)
+                var candidate = (openingShooterIndex == 0 ? firstCandidate : secondCandidate)!.Value;
+                var angleBonus = openingShooterIndex == 0
+                    ? scenario.FirstAngleBonusPercent
+                    : scenario.SecondAngleBonusPercent;
+                var shot = PrepareShot(shooter, target, openingShooterIndex, candidate.Index,
+                    timeSeconds: 0, candidate.Reach, angleBonus, random);
+                var weaponStates = shooter.Weapons.ToArray();
+                var openingWeapon = shooter.Setup.Weapons[candidate.Index].Weapon;
+                weaponStates[candidate.Index] = weaponStates[candidate.Index] with
                 {
-                    var angleBonus = openingShooterIndex == 0
-                        ? scenario.FirstAngleBonusPercent
-                        : scenario.SecondAngleBonusPercent;
-                    var pendingShots = openingWeaponIndexes
-                        .Select(weaponIndex => PrepareShot(
-                            shooter,
-                            target,
-                            openingShooterIndex,
-                            weaponIndex,
-                            timeSeconds: 0,
-                            openingDistance,
-                            angleBonus,
-                            random))
-                        .ToArray();
-                    var weaponStates = shooter.Weapons.ToArray();
+                    RoundsInMagazine = weaponStates[candidate.Index].RoundsInMagazine - 1,
+                    Action = WeaponAction.FiringCooldown,
+                    ActionRemainingSeconds = openingWeapon.FiringCycleSeconds
+                };
+                shooter = shooter with { Weapons = weaponStates };
+                DuelShotEvent? openingHit = null;
+                if (shot.FiredAtSeconds.HasValue)
+                    EnqueueImpact(shot);
+                else
+                    openingHit = ApplyPendingShot(shot, shooter, target, out target);
 
-                    foreach (var weaponIndex in openingWeaponIndexes)
-                    {
-                        var weapon = shooter.Setup.Weapons[weaponIndex].Weapon;
-                        weaponStates[weaponIndex] = weaponStates[weaponIndex] with
-                        {
-                            RoundsInMagazine =
-                                weaponStates[weaponIndex].RoundsInMagazine - 1,
-                            Action = WeaponAction.FiringCooldown,
-                            ActionRemainingSeconds = weapon.FiringCycleSeconds
-                        };
-                    }
-
-                    shooter = shooter with { Weapons = weaponStates };
-                    var openingShots = new List<DuelShotEvent>(pendingShots.Length);
-                    var targetAfterShots = target;
-
-                    foreach (var pendingShot in pendingShots)
-                    {
-                        var openingShot = ApplyPendingShot(
-                            pendingShot,
-                            shooter,
-                            targetAfterShots,
-                            out targetAfterShots);
-                        openingShots.Add(openingShot);
-                    }
-
-                    if (openingShooterIndex == 0)
-                    {
-                        first = shooter;
-                        second = targetAfterShots;
-                        firstShotsFired += openingShots.Count;
-                        firstPenetrations += openingShots.Count(
-                            shot => shot.Penetrated);
-                    }
-                    else
-                    {
-                        second = shooter;
-                        first = targetAfterShots;
-                        secondShotsFired += openingShots.Count;
-                        secondPenetrations += openingShots.Count(
-                            shot => shot.Penetrated);
-                    }
-
-                    if (scenario.CaptureTimeline)
-                    {
-                        ticks.Add(new DuelTickSnapshot(
-                            TimeSeconds: 0,
-                            DistanceMetres: openingDistance,
-                            First: Snapshot(first),
-                            Second: Snapshot(second),
-                            Shots: openingShots));
-                    }
+                if (openingShooterIndex == 0)
+                {
+                    first = shooter;
+                    second = target;
+                    firstShotsFired++;
+                    if (openingHit?.Penetrated == true) firstPenetrations++;
                 }
+                else
+                {
+                    second = shooter;
+                    first = target;
+                    secondShotsFired++;
+                    if (openingHit?.Penetrated == true) secondPenetrations++;
+                }
+
+                if (target.IsDestroyed) destructionTime = 0;
+                if (scenario.CaptureTimeline)
+                    ticks.Add(new DuelTickSnapshot(0, candidate.Reach, Snapshot(first),
+                        Snapshot(second), openingHit is null ? [] : [openingHit]));
             }
         }
 
-        while (elapsed < scenario.MaximumDurationSeconds &&
-               !first.IsDestroyed &&
-               !second.IsDestroyed)
+        bool CanContinue() => !first.IsDestroyed && !second.IsDestroyed ||
+            delayedImpacts is not null && delayedImpacts.UnorderedItems.Any(entry => IsRelevant(entry.Element));
+        while (elapsed < scenario.MaximumDurationSeconds && CanContinue())
         {
             var tickDuration = Math.Min(
                 scenario.TickSeconds,
                 scenario.MaximumDurationSeconds - elapsed);
+            if (first.IsDestroyed || second.IsDestroyed)
+            {
+                var lastRelevantImpact = delayedImpacts!.UnorderedItems
+                    .Where(entry => IsRelevant(entry.Element))
+                    .Max(entry => entry.Element.TimeSeconds);
+                tickDuration = Math.Min(tickDuration, Math.Max(0, lastRelevantImpact - elapsed));
+            }
             var firstSpeed = first.IsDisabled
                 ? 0
                 : first.Setup.ApproachSpeedMetresPerSecond;
@@ -144,12 +119,14 @@ public static class TankDuelSimulator
             var closingSpeed = firstSpeed + secondSpeed;
             var distanceAtTickStart = distance;
 
-            var firstWeaponTicks = AdvanceWeapons(
+            var firstWeaponTicks = first.IsDestroyed || second.IsDestroyed
+                ? IdleWeapons(first) : AdvanceWeapons(
                 first,
                 tickDuration,
                 distanceAtTickStart,
                 closingSpeed);
-            var secondWeaponTicks = AdvanceWeapons(
+            var secondWeaponTicks = first.IsDestroyed || second.IsDestroyed
+                ? IdleWeapons(second) : AdvanceWeapons(
                 second,
                 tickDuration,
                 distanceAtTickStart,
@@ -181,18 +158,32 @@ public static class TankDuelSimulator
                 .ThenBy(item => item.WeaponIndex)
                 .ToArray();
             var shotLog = new List<DuelShotEvent>();
-            double? destructionTime = null;
-
-            foreach (var group in scheduledShots.GroupBy(
-                         item => item.OffsetSeconds,
-                         new ApproximateDoubleComparer(EventTimeTolerance)))
+            var shotIndex = 0;
+            while (shotIndex < scheduledShots.Length ||
+                   delayedImpacts is not null && delayedImpacts.TryPeek(out var queued, out _) &&
+                   queued.TimeSeconds <= elapsed + tickDuration + EventTimeTolerance)
             {
+                var nextLaunch = shotIndex < scheduledShots.Length
+                    ? elapsed + scheduledShots[shotIndex].OffsetSeconds : double.PositiveInfinity;
+                var impactTime = delayedImpacts is not null && delayedImpacts.TryPeek(out var nextImpact, out _)
+                    ? nextImpact.TimeSeconds : double.PositiveInfinity;
+                var eventTime = Math.Min(nextLaunch, impactTime);
                 var firstAliveAtEventStart = !first.IsDestroyed;
                 var secondAliveAtEventStart = !second.IsDestroyed;
                 var pending = new List<PendingShot>();
 
-                foreach (var scheduled in group)
+                while (delayedImpacts is not null && delayedImpacts.TryPeek(out var arriving, out _) &&
+                       arriving.TimeSeconds <= eventTime + EventTimeTolerance)
                 {
+                    delayedImpacts.Dequeue();
+                    if (arriving.ShooterIndex == 0 ? secondAliveAtEventStart : firstAliveAtEventStart)
+                        pending.Add(arriving);
+                }
+
+                while (shotIndex < scheduledShots.Length &&
+                       elapsed + scheduledShots[shotIndex].OffsetSeconds <= eventTime + EventTimeTolerance)
+                {
+                    var scheduled = scheduledShots[shotIndex++];
                     var shooterAlive = scheduled.ShooterIndex == 0
                         ? firstAliveAtEventStart
                         : secondAliveAtEventStart;
@@ -213,7 +204,7 @@ public static class TankDuelSimulator
                     var shotDistance = Math.Max(
                         0,
                         distanceAtTickStart - closingSpeed * scheduled.OffsetSeconds);
-                    pending.Add(PrepareShot(
+                    var shot = PrepareShot(
                         shooter,
                         target,
                         scheduled.ShooterIndex,
@@ -221,7 +212,11 @@ public static class TankDuelSimulator
                         elapsed + scheduled.OffsetSeconds,
                         shotDistance,
                         angleBonus,
-                        random));
+                        random);
+                    if (scheduled.ShooterIndex == 0) firstShotsFired++;
+                    else secondShotsFired++;
+                    if (shot.FiredAtSeconds.HasValue) EnqueueImpact(shot);
+                    else pending.Add(shot);
                 }
 
                 foreach (var pendingShot in pending)
@@ -237,27 +232,26 @@ public static class TankDuelSimulator
                     if (pendingShot.ShooterIndex == 0)
                     {
                         second = targetAfterShot;
-                        firstShotsFired++;
                         firstPenetrations += shotEvent.Penetrated ? 1 : 0;
                     }
                     else
                     {
                         first = targetAfterShot;
-                        secondShotsFired++;
                         secondPenetrations += shotEvent.Penetrated ? 1 : 0;
                     }
 
                     shotLog.Add(shotEvent);
 
-                    if ((first.IsDestroyed || second.IsDestroyed) &&
-                        destructionTime is null)
+                    if (first.IsDestroyed || second.IsDestroyed)
                     {
-                        destructionTime = shotEvent.TimeSeconds;
+                        if (destructionTime is null || first.IsDestroyed && second.IsDestroyed)
+                            destructionTime = shotEvent.TimeSeconds;
                     }
                 }
+                if (!CanContinue()) break;
             }
 
-            var elapsedWithinTick = destructionTime is null
+            var elapsedWithinTick = destructionTime is null || CanContinue()
                 ? tickDuration
                 : Math.Clamp(destructionTime.Value - elapsed, 0, tickDuration);
             distance = Math.Max(
@@ -275,7 +269,7 @@ public static class TankDuelSimulator
                     shotLog));
             }
 
-            if (destructionTime is not null)
+            if (!CanContinue())
             {
                 break;
             }
@@ -292,7 +286,7 @@ public static class TankDuelSimulator
         return new DuelResult(
             outcome,
             winner,
-            elapsed,
+            destructionTime ?? elapsed,
             first,
             second,
             ticks,
@@ -300,6 +294,35 @@ public static class TankDuelSimulator
             firstPenetrations,
             secondShotsFired,
             secondPenetrations);
+    }
+
+    private static WeaponTickResult[] IdleWeapons(DuelParticipantState participant) =>
+        participant.Weapons.Select(state => new WeaponTickResult(state, [])).ToArray();
+
+    private static (int Index, double Reach)? FindOpeningWeapon(
+        DuelParticipantState participant, double encounterDistance)
+    {
+        (int Index, double Reach)? best = null;
+        for (var index = 0; index < participant.Weapons.Count; index++)
+        {
+            var runtime = participant.Weapons[index];
+            var setup = participant.Setup.Weapons[index];
+            var reach = Math.Min(encounterDistance, setup.Weapon.MaximumRangeMetres);
+            if (runtime.Action != WeaponAction.Ready || runtime.RoundsInMagazine == 0 ||
+                setup.Ammunition.MaximumRawDamage <= 0 ||
+                reach < setup.Weapon.MinimumRangeMetres)
+            {
+                continue;
+            }
+
+            if (best is null || reach > best.Value.Reach + EventTimeTolerance ||
+                (Math.Abs(reach - best.Value.Reach) <= EventTimeTolerance &&
+                 setup.Weapon.MaximumRangeMetres > participant.Setup.Weapons[best.Value.Index].Weapon.MaximumRangeMetres))
+            {
+                best = (index, reach);
+            }
+        }
+        return best;
     }
 
     private static PendingShot PrepareShot(
@@ -330,12 +353,13 @@ public static class TankDuelSimulator
             shooterIndex,
             weaponIndex,
             weaponSetup,
-            timeSeconds,
+            timeSeconds + weaponSetup.Ammunition.ImpactDelaySeconds,
             distanceMetres,
             penetration.FinalChancePercent,
             roll,
             penetrated,
-            rawDamage);
+            rawDamage,
+            weaponSetup.Ammunition.ImpactDelaySeconds > 0 ? timeSeconds : null);
     }
 
     private static DuelShotEvent ApplyPendingShot(
@@ -366,7 +390,8 @@ public static class TankDuelSimulator
             hit.HealthDamageApplied,
             hit.ArmourDamageApplied,
             hit.StateAfter.Health,
-            hit.StateAfter.Armour);
+            hit.StateAfter.Armour,
+            pendingShot.FiredAtSeconds);
     }
 
     private static IReadOnlyList<WeaponTickResult> AdvanceWeapons(
@@ -511,12 +536,6 @@ public static class TankDuelSimulator
         double PenetrationChancePercent,
         double PenetrationRollPercent,
         bool Penetrated,
-        double RawDamage);
-
-    private sealed class ApproximateDoubleComparer(double tolerance) : IEqualityComparer<double>
-    {
-        public bool Equals(double x, double y) => Math.Abs(x - y) <= tolerance;
-
-        public int GetHashCode(double value) => 0;
-    }
+        double RawDamage,
+        double? FiredAtSeconds);
 }

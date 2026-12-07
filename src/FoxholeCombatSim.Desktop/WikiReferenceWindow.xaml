@@ -415,7 +415,10 @@
                                                    Foreground="{StaticResource MutedTextBrush}"
                                                    FontSize="11"
                                                    Margin="0,11,0,5" />
-                                        <ComboBox ItemsSource="{Binding TargetTanks}"
+                                        <ComboBox ItemsSource="{Binding TargetCategories}"
+                                                  SelectedItem="{Binding SelectedTargetCategory}"
+                                                  DisplayMemberPath="DisplayName" Margin="0,0,0,6" />
+                                        <ComboBox ItemsSource="{Binding TargetChoices}"
                                                   SelectedItem="{Binding SelectedTargetTank}"
                                                   ItemTemplate="{StaticResource FactionNameItemTemplate}" />
                                         <TextBlock Text="{Binding TargetSummary}"
@@ -424,37 +427,35 @@
                                                    LineHeight="18"
                                                    Margin="0,7,0,0" />
 
-                                        <TextBlock Foreground="{StaticResource TextBrush}"
-                                                   Margin="0,14,0,5">
-                                            <Run Text="{DynamicResource WikiLabArmourRemaining}" />
-                                            <Run Text="  " />
-                                            <Run Text="{Binding ArmourPercentDisplay,
-                                                Mode=OneWay}"
-                                                 Foreground="{StaticResource AccentBrush}"
-                                                 FontWeight="Bold" />
-                                        </TextBlock>
-                                        <Slider Minimum="0"
-                                                Maximum="100"
-                                                Value="{Binding TargetArmourPercent,
-                                                    Mode=TwoWay,
-                                                    UpdateSourceTrigger=PropertyChanged}"
-                                                TickFrequency="5" />
+                                        <StackPanel Visibility="{Binding HasTargetArmour, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Foreground="{StaticResource TextBrush}"
+                                                       Margin="0,14,0,5">
+                                                <Run Text="{DynamicResource WikiLabArmourRemaining}" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding ArmourPercentDisplay, Mode=OneWay}"
+                                                     Foreground="{StaticResource AccentBrush}"
+                                                     FontWeight="Bold" />
+                                            </TextBlock>
+                                            <Slider Minimum="0"
+                                                    Maximum="100"
+                                                    Value="{Binding TargetArmourPercent, Mode=TwoWay,
+                                                        UpdateSourceTrigger=PropertyChanged}"
+                                                    TickFrequency="5" />
 
-                                        <TextBlock Foreground="{StaticResource TextBrush}"
-                                                   Margin="0,10,0,5">
-                                            <Run Text="{DynamicResource WikiLabArmourHitPointsLabel}" />
-                                            <Run Text="  " />
-                                            <Run Text="{Binding ArmourHitPointsDisplay,
-                                                Mode=OneWay}"
-                                                 Foreground="{StaticResource AccentBrush}"
-                                                 FontWeight="Bold" />
-                                        </TextBlock>
-                                        <Slider Minimum="0"
-                                                Maximum="{Binding TargetArmourMaximum}"
-                                                Value="{Binding TargetArmourHitPoints,
-                                                    Mode=TwoWay,
-                                                    UpdateSourceTrigger=PropertyChanged}"
-                                                TickFrequency="100" />
+                                            <TextBlock Foreground="{StaticResource TextBrush}"
+                                                       Margin="0,10,0,5">
+                                                <Run Text="{DynamicResource WikiLabArmourHitPointsLabel}" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding ArmourHitPointsDisplay, Mode=OneWay}"
+                                                     Foreground="{StaticResource AccentBrush}"
+                                                     FontWeight="Bold" />
+                                            </TextBlock>
+                                            <Slider Minimum="0"
+                                                    Maximum="{Binding TargetArmourMaximum}"
+                                                    Value="{Binding TargetArmourHitPoints, Mode=TwoWay,
+                                                        UpdateSourceTrigger=PropertyChanged}"
+                                                    TickFrequency="100" />
+                                        </StackPanel>
 
                                         <TextBlock Foreground="{StaticResource TextBrush}"
                                                    Margin="0,10,0,5">
@@ -524,6 +525,27 @@
                                                       ItemTemplate="{StaticResource FactionNameItemTemplate}" />
                                         </StackPanel>
 
+                                        <StackPanel Visibility="{Binding IsAircraftMode, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource WikiLabAircraft}"
+                                                       Foreground="{StaticResource MutedTextBrush}" Margin="0,11,0,5" />
+                                            <ComboBox ItemsSource="{Binding Aircraft}" SelectedItem="{Binding SelectedAircraft}"
+                                                      ItemTemplate="{StaticResource FactionNameItemTemplate}" />
+                                            <ComboBox ItemsSource="{Binding AircraftAttackOptions}" SelectedItem="{Binding SelectedAircraftAttack}"
+                                                      DisplayMemberPath="Name" Margin="0,6,0,0" />
+                                            <TextBlock Text="{DynamicResource WikiLabAirPayloadSpent}"
+                                                       Foreground="{StaticResource MutedTextBrush}" Margin="0,11,0,5" />
+                                            <ComboBox ItemsSource="{Binding AirPayloadChoices}" SelectedItem="{Binding AirPayloadSpent}" />
+                                            <StackPanel Visibility="{Binding IsAirBlastMode, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Foreground="{StaticResource MutedTextBrush}" Margin="0,11,0,5" TextWrapping="Wrap">
+                                                <Run Text="{DynamicResource WikiLabAirBlastOffset}" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding AirBlastOffsetDisplay, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" />
+                                            </TextBlock>
+                                            <Slider Minimum="0" Maximum="{Binding AirBlastSliderMaximum}" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding AirBlastOffset, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                        </StackPanel>
+
                                         <Grid Margin="0,9,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
@@ -546,7 +568,8 @@
                                 </Border>
 
                                 <Border Style="{StaticResource CardStyle}"
-                                        Margin="0,12,0,0">
+                                        Margin="0,12,0,0"
+                                        Visibility="{Binding ShowLaunchDistance, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource WikiLabDistance}"
                                                    Style="{StaticResource WikiCardTitleStyle}" />
@@ -622,7 +645,8 @@
                         </ScrollViewer>
 
                         <Border Grid.Column="2"
-                                Style="{StaticResource CardStyle}">
+                                Style="{StaticResource CardStyle}"
+                                Visibility="{Binding IsGroundShotMode, Converter={StaticResource BoolToVisibility}}">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
@@ -817,6 +841,45 @@
                             </Grid>
                         </Border>
 
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}"
+                                Visibility="{Binding IsAirBlastMode, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{DynamicResource WikiLabBlastArea}" Style="{StaticResource WikiCardTitleStyle}"
+                                           HorizontalAlignment="Center" />
+                                <Viewbox Grid.Row="1" StretchDirection="DownOnly" Margin="0,10">
+                                    <Canvas Width="280" Height="234">
+                                        <Ellipse Canvas.Left="34" Canvas.Top="27" Width="180" Height="180"
+                                                 Stroke="#997A35" StrokeThickness="2" Fill="#25261A" />
+                                        <Ellipse Canvas.Left="{Binding AirInnerBlastLeft}" Canvas.Top="{Binding AirInnerBlastTop}"
+                                                 Width="{Binding AirInnerBlastDiameter}" Height="{Binding AirInnerBlastDiameter}"
+                                                 Stroke="#D7AD50" StrokeThickness="2" Fill="#655127" />
+                                        <Ellipse Canvas.Left="120" Canvas.Top="113" Width="8" Height="8" Fill="#F3CE70" />
+                                        <Ellipse Canvas.Left="{Binding AirTargetLeft}" Canvas.Top="111" Width="12" Height="12"
+                                                 Fill="#101814" Stroke="#EEF3ED" StrokeThickness="2" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock Grid.Row="2" HorizontalAlignment="Center" TextWrapping="Wrap">
+                                    <Run Text="{DynamicResource WikiLabBlastDamageShare}" />
+                                    <Run Text="  " />
+                                    <Run Text="{Binding AirBlastDamageDisplay, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" />
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}"
+                                Visibility="{Binding IsAirDirectMode, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource WikiLabAircraftDirectFire}" Style="{StaticResource WikiCardTitleStyle}"
+                                           HorizontalAlignment="Center" Margin="0,0,0,12" />
+                                <TextBlock Text="{Binding SelectedAttackSummary}" TextWrapping="Wrap" TextAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
                         <ScrollViewer Grid.Column="4"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
@@ -825,7 +888,8 @@
                                         BorderBrush="{StaticResource AccentBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
-                                        Padding="16">
+                                        Padding="16"
+                                        Visibility="{Binding IsGroundShotMode, Converter={StaticResource BoolToVisibility}}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -856,7 +920,8 @@
                                     </Grid>
                                 </Border>
 
-                                <UniformGrid Columns="3" Margin="0,10,0,0">
+                                <UniformGrid Columns="3" Margin="0,10,0,0"
+                                             Visibility="{Binding IsGroundShotMode, Converter={StaticResource BoolToVisibility}}">
                                     <Border Style="{StaticResource CardStyle}"
                                             Margin="0,0,5,0"
                                             Padding="11">
@@ -947,7 +1012,8 @@
                                 </Border>
 
                                 <Border Style="{StaticResource CardStyle}"
-                                        Margin="0,10,0,0">
+                                        Margin="0,10,0,0"
+                                        Visibility="{Binding IsGroundShotMode, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource WikiLabShotsRequired}"
                                                    Style="{StaticResource WikiCardTitleStyle}" />
@@ -996,7 +1062,8 @@
                                 </Border>
 
                                 <Border Style="{StaticResource CardStyle}"
-                                        Margin="0,10,0,0">
+                                        Margin="0,10,0,0"
+                                        Visibility="{Binding IsGroundShotMode, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource WikiLabRateAndTime}"
                                                    Style="{StaticResource WikiCardTitleStyle}" />
@@ -1071,7 +1138,19 @@
                                 </Border>
 
                                 <Border Style="{StaticResource CardStyle}"
-                                        Margin="0,10,0,0">
+                                        Margin="0,10,0,0"
+                                        Visibility="{Binding IsAircraftMode, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource WikiLabAirStrike}" Style="{StaticResource WikiCardTitleStyle}" />
+                                        <TextBlock Text="{Binding AirStrikeSummary}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                        <TextBlock Text="{Binding AirAttackAssumptions}" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource MutedTextBrush}" Margin="0,7,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}"
+                                        Margin="0,10,0,0"
+                                        Visibility="{Binding ShowGroundArmourEvolution, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource WikiLabArmourEvolution}"
                                                    Style="{StaticResource WikiCardTitleStyle}" />
@@ -1110,7 +1189,8 @@
                                 </Border>
 
                                 <Border Style="{StaticResource CardStyle}"
-                                        Margin="0,10,0,0">
+                                        Margin="0,10,0,0"
+                                        Visibility="{Binding HasTargetSubsystems, Converter={StaticResource BoolToVisibility}}">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource WikiLabCriticals}"
                                                    Style="{StaticResource WikiCardTitleStyle}" />
@@ -1289,6 +1369,10 @@
                                                 Binding="{Binding HeavyArmourDamageReceived}"
                                                 SortMemberPath="HeavyArmourSortValue"
                                                 Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource VehicleResistanceTypeShip}"
+                                                Binding="{Binding ShipDamageReceived}" SortMemberPath="ShipSortValue" Width="*" />
+                            <DataGridTextColumn Header="{DynamicResource VehicleResistanceTypeArmouredShip}"
+                                                Binding="{Binding ArmouredShipDamageReceived}" SortMemberPath="ArmouredShipSortValue" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

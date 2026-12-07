@@ -162,18 +162,30 @@ their fractional offsets. This prevents timer rounding from changing DPM.
 Every mounted weapon receives its own `WeaponRuntimeState`. A Silverhand's
 40mm and 68mm cannons therefore fire and reload independently.
 
+## Update 1.68 data
+
+The catalog incorporates the published [1.68 dev branch balance notes](https://www.foxholegame.com/post/update-68-dev-branch-released), the [1.67 Talos range change](https://www.foxholegame.com/post/update-67-release-notes), and the [1.66 landing APC health change](https://www.foxholegame.com/post/update-66-release-notes).
+
+- Silverhand's hull cannon loads two rounds together. Its 4.5-second reload and 2-second firing interval are carried over from 1.67 pending a measured 1.68 timeline.
+- Spatha's 13,300 Tank Armour is an estimate based on a roughly 27% increase from 10,500. Noble Widow's 5.5 m/s forward speed is rounded from an approximately 40% increase and carried over to off-road movement using the previous road/off-road ratio. Exact Silverhand mobility and the new engineer modes still need measurements before they can be modelled.
+- Single-round weapons with a separate loader use `60 / rounds per minute` for the whole interval between shots. Lordscar, Talos, Hasta, Predator, and the single-round 75mm battle-tank guns use 6 seconds. Sarissa and Stain use 3 seconds. Ares keeps its 0.2-second in-magazine cooldown and models its two engineers with a single parallel refill. It sustains 18.75 rounds per minute in the full-crew model.
+- Lampades, Veilcleave, Oracle, Augur Relay Bike, and Stone Camel appear in the land vehicle reference and as laboratory targets. Oracle, Augur and Stone Camel use Unarmoured resistance. Lampades and Veilcleave use Heavy Armour resistance and have a [25% base penetration chance on intact armour](https://foxhole.wiki.gg/wiki/Vehicle_Penetration_Chance). Their Tank Armour points and ground fire timings are unknown, so the lab does not estimate wear or the expected shot count for deflectable ammunition, and neither tank is available for duels.
+- Battle-tank engineers have the Forward, Reverse, Turn, Targeting and Overheat modes described in the 1.68 notes. The Lordscar and Talos seats are loaders, not engineers with those modes. Mode switching is not simulated in the absence of measured values and a movement/subsystem model.
+- Ares and Predator are disabled below 50% health. The standard penetration range bonus is zero at 35 m and applies the published nonlinear curve below that distance; direct side/rear hits use a sine bonus. Laboratory bearings approximate the hitbox, and the shorter Bolt of Zeus curve remains an estimate.
+- [Bolt of Zeus](https://foxhole.wiki.gg/wiki/Bolt_of_Zeus) is an individual direct-hit profile with up to 1,000 Armour Piercing damage, 2× base penetration, and a range bonus below 15 m. The laboratory uses the full-damage portion of the blast. It does not estimate its projectile range, splash falloff, or repeated-fire timing. [White Arrow](https://foxhole.wiki.gg/wiki/White_Arrow) models one full-damage rocket with 100 Anti-Tank Explosive damage and [armour wear without a deflection roll](https://foxhole.wiki.gg/wiki/Tank_Armour). Its three-rocket spread and the [White Ember Bomblet](https://foxhole.wiki.gg/wiki/White_Ember_Bomblet) cloud are outside this model.
+
 ## Duel timeline
 
 `TankDuelSimulator` performs the following work:
 
-1. optionally resolves a free opening shot for a range advantage;
+1. grants at most one free opening shot from the first weapon to come into range before the two sides can trade fire;
 2. advances each participant's weapon states over the next tick;
 3. splits a tick when a closing vehicle crosses a weapon's minimum or maximum
    range boundary;
-4. merges scheduled shots from both participants;
+4. merges scheduled shots from both participants with pending impacts;
 5. resolves shots occurring at the same event time as simultaneous fire;
 6. applies penetration, damage, and armour wear;
-7. stops at destruction or the configured timeout.
+7. allows already launched Tremola grenades to detonate after four seconds, even after the launcher is destroyed; otherwise stops at destruction or the configured timeout.
 
 The engine supports participant approach speeds. The batch abstraction instead
 uses the selected distance as the encounter start, grants the optional single
@@ -202,9 +214,9 @@ target/source configuration immediately whenever a slider or selection changes.
 It combines:
 
 - target health and Tank Armour state;
-- any of the 37 tank or 24 early-AFV target profiles;
+- tanks, early AFVs, unarmoured vehicles, and crew-pushed field guns as targets;
 - standalone ammunition, fixed weapons from 56 armed vehicle profiles, or
-  field weapons;
+  field weapons and aircraft;
 - approximate front/side/rear geometry;
 - weapon range validation;
 - penetration and next-shot armour state;
@@ -215,6 +227,56 @@ It combines:
 This makes the lab useful for understanding why a batch result changes, while
 the batch simulator measures how the complete timing model behaves over many
 duels.
+
+### Aircraft attacks and target categories
+
+`AircraftCatalog` keeps aircraft and their payloads separate from tank guns.
+The [Myrmidon](https://foxhole.wiki.gg/wiki/Myrmidon) carries two
+[912 Shrike bombs](https://foxhole.wiki.gg/wiki/912_Shrike_Rounds). The
+[Wyvern](https://foxhole.wiki.gg/wiki/Wyvern) carries 12
+[Cloud Tooth rockets](https://foxhole.wiki.gg/wiki/Cloud_Tooth_Rocket).
+Both payloads bypass deflection and wear Tank Armour where its points are
+known. Myrmidon and Wyvern also offer their documented dual 12.7mm mounts.
+The [White Raven](https://foxhole.wiki.gg/wiki/White_Raven) adds its forward
+20mm mount (+25%, 0.2 s between shots, 5 s reload). The [Harpy](https://foxhole.wiki.gg/wiki/Harpy)
+has individual impact profiles for its 14.5mm and 20mm mounts, without an
+assumed magazine or firing interval. [Tzykalia](https://foxhole.wiki.gg/wiki/Tzykalia)
+and [Welkinrive](https://foxhole.wiki.gg/wiki/Welkinrive) have a 35-bomb
+Raidbreaker payload and separate defensive mounts. The [Siren](https://foxhole.wiki.gg/wiki/Siren)
+can use two Tenta torpedoes against maritime targets; the estimate assumes a
+valid water entry. Direct fire uses mean damage per connected shot and does
+not model firing arcs or hit rates. Time estimates for known rates start at
+the first impact and do not include travel, approach, or reload between passes.
+The common calculator applies target resistance to each explosion, then applies
+damage and wear up to the selected payload count. It records the impact on
+which the target is disabled or destroyed. For example, the
+[Koronides](https://foxhole.wiki.gg/wiki/Field_Artillery) is a Light Armour
+target without Tank Armour, with 1,000 HP and a strict below-30% disable threshold.
+The total hits required is reported independently of the selected load, so a
+target can survive a full attack while still showing a finite hit requirement.
+
+The target picker separates tanks, other land vehicles, field weapons and
+small ships. The 19 ships are the vessels from the [Ships catalogue](https://foxhole.wiki.gg/wiki/Ships),
+excluding Large Ships. Amphibious land vehicles remain in their land category.
+Light submarines are surfaced targets only. [Ship and Armoured Ship](https://foxhole.wiki.gg/wiki/Damage_Resistance)
+are distinct resistance profiles: they receive 100% and 50% of Armour
+Piercing damage respectively. An unquantified Tank Armour flag records where
+the hidden durability is missing; the lab can compute damage for
+non-deflectable attacks, but omits the penetration odds, wear, and expected
+shots for weapons that roll against that unknown armour. The ship model
+does not simulate flooding, repair, facilities or crew.
+The [Vehicle Health table](https://foxhole.wiki.gg/wiki/Vehicle_Health) is used for
+the provisional 50% disable threshold of the two new light submarines. The
+Palaemon article still shows a conflicting incomplete 30% template.
+
+The selected blast offset is applied to every explosion. Falloff between the
+documented inner and outer radii is a linear approximation. The laboratory
+tests the Wyvern's maximum launch range but does not estimate Myrmidon drop
+altitude or trajectory. One attack does not model reloads, approach, accuracy,
+or repeat-pass DPM. Subsystem chances are conditional and shown only for
+verified payload data. Aircraft are not participants in duels or mass comparison.
+
+### Duel and mass rosters
 
 Both duel and mass comparison use `IArmouredCombatVehicleProfile` for their
 participants. The normal tank rosters remain tank-only, while the dedicated
@@ -247,8 +309,8 @@ from Git.
 - Angle bonuses in batch simulations are sampled model inputs, not a full
   collision calculation.
 - The laboratory maps a circular bearing to approximate hit zones.
-- Artillery deployment, fire damage over time, and delayed Tremola detonation
-  are not implemented.
+- Artillery deployment and fire damage over time are not implemented. Tremola
+  detonation assumes the target remains in the blast area.
 - Detachable tripod mounts and compatibility lists are modelled, but a mounted
   weapon cannot yet be selected as a vehicle loadout. Their base profiles remain
   unarmed in duel and mass comparison.

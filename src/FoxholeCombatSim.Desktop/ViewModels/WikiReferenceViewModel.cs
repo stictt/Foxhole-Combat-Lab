@@ -29,6 +29,7 @@ public sealed class WikiReferenceViewModel
             .Concat(
                 ArmouredFightingVehicleCatalog.All.Select(
                     CreateArmouredFightingVehicleRow))
+            .Concat(LandVehicleReferenceCatalog.All.Select(CreateReferenceOnlyVehicleRow))
             .OrderBy(item => item.Faction, StringComparer.CurrentCulture)
             .ThenBy(item => item.Class, StringComparer.CurrentCulture)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
@@ -36,6 +37,14 @@ public sealed class WikiReferenceViewModel
 
         Sources =
         [
+            Source(
+                "WikiSourceEnginesOfWar",
+                "WikiSourceEnginesOfWarDescription",
+                "https://www.foxholegame.com/post/update-68-dev-branch-released"),
+            Source(
+                "WikiSourceWhiteEmber",
+                "WikiSourceWhiteEmberDescription",
+                "https://foxhole.wiki.gg/wiki/White_Ember_Bomblet"),
             Source(
                 "WikiSourceTankArmour",
                 "WikiSourceTankArmourDescription",
@@ -131,9 +140,13 @@ public sealed class WikiReferenceViewModel
             PercentReceived(ResistanceCatalog.Unarmoured, damageType),
             PercentReceived(ResistanceCatalog.LightArmour, damageType),
             PercentReceived(ResistanceCatalog.HeavyArmour, damageType),
+            PercentReceived(ResistanceCatalog.Ship, damageType),
+            PercentReceived(ResistanceCatalog.ArmouredShip, damageType),
             ResistanceCatalog.Unarmoured.GetDamageTakenMultiplier(damageType),
             ResistanceCatalog.LightArmour.GetDamageTakenMultiplier(damageType),
             ResistanceCatalog.HeavyArmour.GetDamageTakenMultiplier(damageType),
+            ResistanceCatalog.Ship.GetDamageTakenMultiplier(damageType),
+            ResistanceCatalog.ArmouredShip.GetDamageTakenMultiplier(damageType),
             DamageTypeWikiPage(damageType));
     }
 
@@ -179,6 +192,35 @@ public sealed class WikiReferenceViewModel
             vehicle.ResistanceType,
             vehicle.InstalledWeapons,
             installations,
+            vehicle.Source);
+    }
+
+    private static WikiTankRow CreateReferenceOnlyVehicleRow(LandVehicleReference vehicle)
+    {
+        var weapons = vehicle.IsCombatDataIncomplete
+            ? $"{vehicle.GroundWeapon}  •  {vehicle.AntiAircraftWeapon}  •  " +
+              LocalizationService.Get("WikiVehicleCombatDataPending")
+            : LocalizationService.Get("WikiNoArmament");
+
+        return new WikiTankRow(
+            vehicle.Name,
+            vehicle.Faction is { } faction
+                ? LocalizeFaction(faction)
+                : LocalizationService.Get("WikiVehicleBothFactions"),
+            LocalizationService.Get($"WikiVehicleReferenceClass{vehicle.Class}"),
+            LocalizeResistanceType(vehicle.ResistanceType),
+            "—",
+            Number(vehicle.MaximumHealth),
+            "—",
+            "—",
+            $"{Number(vehicle.DisableThresholdPercent * 100)}%",
+            weapons,
+            double.NaN,
+            double.NaN,
+            vehicle.MaximumHealth,
+            double.NaN,
+            double.NaN,
+            vehicle.DisableThresholdPercent,
             vehicle.Source);
     }
 
@@ -293,6 +335,7 @@ public sealed class WikiReferenceViewModel
             DamageType.Fire => "Fire",
             DamageType.HeavyKinetic => "Heavy_Kinetic",
             DamageType.HighExplosive => "High_Explosive",
+            DamageType.BombHighExplosive => "Bomb_High_Explosive",
             DamageType.Incendiary => "Incendiary",
             DamageType.IncendiaryHighExplosive =>
                 "Incendiary_High_Explosive",
@@ -331,9 +374,13 @@ public sealed record WikiResistanceRow(
     string UnarmouredDamageReceived,
     string LightArmourDamageReceived,
     string HeavyArmourDamageReceived,
+    string ShipDamageReceived,
+    string ArmouredShipDamageReceived,
     double UnarmouredSortValue,
     double LightArmourSortValue,
     double HeavyArmourSortValue,
+    double ShipSortValue,
+    double ArmouredShipSortValue,
     Uri WikiUri);
 
 public sealed record WikiTankRow(

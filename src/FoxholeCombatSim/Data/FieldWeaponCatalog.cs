@@ -3,12 +3,10 @@ using FoxholeCombatSim.Domain;
 namespace FoxholeCombatSim.Data;
 
 /// <summary>
-/// All field weapons listed on the official Foxhole Wiki for game version
-/// 1.65. Values come from each vehicle infobox and armament table.
+/// Field weapons from the official Foxhole Wiki and Siege Camp balance notes.
 /// </summary>
 public static class FieldWeaponCatalog
 {
-    private const string GameVersion = "1.65";
     private static readonly DateOnly VerificationDate = new(2026, 7, 27);
 
     public static IReadOnlyList<FieldWeaponProfile> All { get; } =
@@ -187,13 +185,14 @@ public static class FieldWeaponCatalog
             "75mm Cannon",
             AmmunitionCatalog.SeventyFiveMillimetre,
             minimumRange: 0,
-            effectiveRange: 37.5,
-            maximumRange: 42.5,
+            effectiveRange: 42.5,
+            maximumRange: 47.5,
             magazine: 1,
             reload: 3,
             firingCycle: 1,
             fireRate: 15,
-            damageMultiplier: 1.35),
+            damageMultiplier: 1.35,
+            verifiedOn: new DateOnly(2026, 12, 7)),
         Create(
             "Balfour Wolfhound 40mm",
             Faction.Warden,
@@ -302,12 +301,13 @@ public static class FieldWeaponCatalog
         double firingCycle,
         double fireRate,
         double damageMultiplier = 1,
-        bool reloadIsPerRound = false)
+        bool reloadIsPerRound = false,
+        DateOnly? verifiedOn = null)
     {
         var profile = new FieldWeaponProfile(
             Name: name,
-            GameVersion: GameVersion,
-            VerifiedOn: VerificationDate,
+            GameVersion: GameData.Version,
+            VerifiedOn: verifiedOn ?? VerificationDate,
             Source: new Uri(
                 $"https://foxhole.wiki.gg/wiki/{Uri.EscapeDataString(name).Replace("%20", "_")}"),
             Faction: faction,

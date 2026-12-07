@@ -21,6 +21,7 @@ public static class ResistanceCatalog
             [DamageType.Fire] = 1.00,
             [DamageType.HeavyKinetic] = 0.60,
             [DamageType.HighExplosive] = 0.30,
+            [DamageType.BombHighExplosive] = 0.30,
             [DamageType.Incendiary] = 1.00,
             [DamageType.IncendiaryHighExplosive] = 0.30,
             [DamageType.LightKinetic] = 0.60,
@@ -45,6 +46,7 @@ public static class ResistanceCatalog
             [DamageType.Fire] = 0.20,
             [DamageType.HeavyKinetic] = 0.15,
             [DamageType.HighExplosive] = 0.30,
+            [DamageType.BombHighExplosive] = 0.30,
             [DamageType.Incendiary] = 0.00,
             [DamageType.IncendiaryHighExplosive] = 0.30,
             [DamageType.LightKinetic] = 0.01,
@@ -68,8 +70,36 @@ public static class ResistanceCatalog
             [DamageType.Fire] = 0.01,
             [DamageType.HeavyKinetic] = 0.01,
             [DamageType.HighExplosive] = 0.30,
+            [DamageType.BombHighExplosive] = 0.30,
             [DamageType.Incendiary] = 0.00,
             [DamageType.IncendiaryHighExplosive] = 0.30,
+            [DamageType.LightKinetic] = 0.01,
+            [DamageType.Shrapnel] = 0.01
+        });
+
+    public static DamageResistanceProfile Ship { get; } =
+        CreateShipProfile(VehicleResistanceType.Ship, "Ship", 1, 1);
+
+    public static DamageResistanceProfile ArmouredShip { get; } =
+        CreateShipProfile(VehicleResistanceType.ArmouredShip, "Armoured Ship", 0.5, 0);
+
+    // Fraction of damage received according to Damage Resistance, not the
+    // chance of deflecting the projectile or the vessel's hidden Tank Armour.
+    private static DamageResistanceProfile CreateShipProfile(
+        VehicleResistanceType type, string name, double armourPiercing, double incendiary) =>
+        new(type, name, new Dictionary<DamageType, double>
+        {
+            [DamageType.AntiTankExplosive] = 0.50,
+            [DamageType.AntiTankKinetic] = 0.15,
+            [DamageType.ArmourPiercing] = armourPiercing,
+            [DamageType.Demolition] = 0.30,
+            [DamageType.Explosive] = 0.50,
+            [DamageType.Fire] = 0.01,
+            [DamageType.HeavyKinetic] = 0.01,
+            [DamageType.HighExplosive] = 0.75,
+            [DamageType.BombHighExplosive] = 0.75,
+            [DamageType.Incendiary] = incendiary,
+            [DamageType.IncendiaryHighExplosive] = 1.00,
             [DamageType.LightKinetic] = 0.01,
             [DamageType.Shrapnel] = 0.01
         });
@@ -78,7 +108,9 @@ public static class ResistanceCatalog
     [
         Unarmoured,
         LightArmour,
-        HeavyArmour
+        HeavyArmour,
+        Ship,
+        ArmouredShip
     ];
 
     public static DamageResistanceProfile Get(VehicleResistanceType type) =>
@@ -87,6 +119,8 @@ public static class ResistanceCatalog
             VehicleResistanceType.Unarmoured => Unarmoured,
             VehicleResistanceType.LightArmour => LightArmour,
             VehicleResistanceType.HeavyArmour => HeavyArmour,
+            VehicleResistanceType.Ship => Ship,
+            VehicleResistanceType.ArmouredShip => ArmouredShip,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(type),
                 type,

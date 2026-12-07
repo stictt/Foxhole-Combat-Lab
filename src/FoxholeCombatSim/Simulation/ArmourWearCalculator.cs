@@ -9,7 +9,7 @@ namespace FoxholeCombatSim.Simulation;
 public static class ArmourWearCalculator
 {
     public static ResolvedHitResult ApplyResolvedHit(
-        IArmouredCombatVehicleProfile target,
+        ICombatTargetProfile target,
         VehicleCombatState state,
         AmmoProfile ammunition,
         double rawDamage,
@@ -31,15 +31,16 @@ public static class ArmourWearCalculator
         var healthBefore = Math.Clamp(
             state.Health,
             0,
-            target.Durability.MaximumHealth);
+            target.MaximumHealth);
         var armourBefore = Math.Clamp(
             state.Armour,
             0,
-            target.Durability.MaximumArmour);
+            target.TankArmour?.MaximumArmour ?? 0);
         var stateBefore = new VehicleCombatState(healthBefore, armourBefore);
 
         var damageWasApplied =
-            !ammunition.RequiresTankArmourPenetration || penetrated;
+            !ammunition.RequiresTankArmourPenetration || penetrated ||
+            (!target.HasTankArmour && !target.HasUnquantifiedTankArmour);
 
         if (!damageWasApplied)
         {

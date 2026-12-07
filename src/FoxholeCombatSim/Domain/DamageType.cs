@@ -16,5 +16,6 @@ public enum DamageType
     Incendiary,
     IncendiaryHighExplosive,
     LightKinetic,
-    Shrapnel
+    Shrapnel,
+    BombHighExplosive
 }

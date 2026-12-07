@@ -6,7 +6,7 @@ public sealed record AmmoProfile(
     double MinimumRawDamage,
     double MaximumRawDamage,
     double PenetrationMultiplier,
-    double RangeBonusStartMetres = 30,
+    double RangeBonusStartMetres = 35,
     bool ReceivesRangeBonus = true,
     bool ReceivesAngleBonus = true,
     bool RequiresTankArmourPenetration = true,
@@ -15,9 +15,16 @@ public sealed record AmmoProfile(
     double ArmourDamageMultiplier = 1,
     double SubsystemDisableChanceMultiplier = 1,
     VehicleSubsystemTargets DisableableSubsystems = VehicleSubsystemTargets.All,
-    bool IsArmouredCombatAmmunition = false)
+    bool IsArmouredCombatAmmunition = false,
+    double? TurretDisableChanceMultiplier = null,
+    double ImpactDelaySeconds = 0)
 {
     public double AverageRawDamage => (MinimumRawDamage + MaximumRawDamage) / 2;
+
+    public double GetSubsystemDisableChanceMultiplier(VehicleSubsystem subsystem) =>
+        subsystem == VehicleSubsystem.TurretOrCannon
+            ? TurretDisableChanceMultiplier ?? SubsystemDisableChanceMultiplier
+            : SubsystemDisableChanceMultiplier;
 
     public void Validate()
     {
@@ -26,8 +33,14 @@ public sealed record AmmoProfile(
         ArgumentOutOfRangeException.ThrowIfNegative(MaximumRawDamage);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PenetrationMultiplier);
         ArgumentOutOfRangeException.ThrowIfNegative(RangeBonusStartMetres);
+        ArgumentOutOfRangeException.ThrowIfNegative(ImpactDelaySeconds);
         ArgumentOutOfRangeException.ThrowIfNegative(ArmourDamageMultiplier);
         ArgumentOutOfRangeException.ThrowIfNegative(SubsystemDisableChanceMultiplier);
+        if (TurretDisableChanceMultiplier is { } turretMultiplier)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(
+                turretMultiplier, nameof(TurretDisableChanceMultiplier));
+        }
 
         if (MaximumRawDamage < MinimumRawDamage)
         {
